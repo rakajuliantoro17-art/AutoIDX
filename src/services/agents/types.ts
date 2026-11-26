@@ -53,7 +53,16 @@ export interface SectionReport {
 export interface OpsInput {
   nowMs: number;
   logs: { type: string; message: string; ts: number }[];
-  trades: { pair: string; type: string; mode: string; price: number; totalIdr: number; ts: number }[];
+  trades: {
+    pair: string;
+    type: string;
+    mode: string;
+    price: number;
+    totalIdr: number;
+    ts: number;
+    /** Konteks exit (hanya SELL): alasan, PnL% kotor, lama ditahan, strategi/ADX saat entry. */
+    ctx?: { exitReason?: string; pnlPercent?: number; heldMinutes?: number; entryStrategy?: string; entryAdx?: number };
+  }[];
   positions: {
     pair: string;
     profitPercent: number;

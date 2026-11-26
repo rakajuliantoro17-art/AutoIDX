@@ -43,6 +43,19 @@ function dateKey(ms: number): string {
   return new Date(ms + 7 * 3600_000).toISOString().slice(0, 10);
 }
 
+function summarizeCtx(raw: unknown): OpsInput["trades"][number]["ctx"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  return {
+    exitReason: typeof c.exitReason === "string" ? c.exitReason : undefined,
+    pnlPercent: n(c.pnlPercent),
+    heldMinutes: n(c.heldMinutes),
+    entryStrategy: typeof c.entry_strategy === "string" ? c.entry_strategy : undefined,
+    entryAdx: n(c.entry_adx),
+  };
+}
+
 export async function collectOpsInput(nowMs = Date.now()): Promise<OpsInput> {
   const [logSnap, tradeSnap, settings, control, openPairs, shadow, scannerSnap, canary, hbSnap] = await Promise.all([
     adminDb.collection("activity_logs").orderBy("timestamp", "desc").limit(500).get(),
@@ -103,6 +116,7 @@ export async function collectOpsInput(nowMs = Date.now()): Promise<OpsInput> {
         price: Number(x.price) || 0,
         totalIdr: Number(x.totalIdr) || 0,
         ts: toMs(x.timestamp),
+        ctx: summarizeCtx(x.ctx),
       };
     }),
     positions,

@@ -55,6 +55,43 @@ export function isoWeekKey(ms: number): string {
   return `${t.getUTCFullYear()}W${String(week).padStart(2, "0")}`;
 }
 
+/**
+ * Ringkasan jalur exit (STOP_LOSS / TAKE_PROFIT / SIGNAL) dan strategi entry dari SELL yang
+ * punya konteks (`ctx`). MURNI pengukuran: tidak mengubah keputusan trading. PnL bersih =
+ * PnL% kotor dikurangi perkiraan biaya bolak-balik.
+ */
+export function summarizeExitPaths(trades: OpsInput["trades"], nowMs: number): string[] {
+  const rows = trades.filter(
+    (t) => t.type === "SELL" && t.ts >= nowMs - PERIOD_MS && t.ctx?.exitReason && typeof t.ctx.pnlPercent === "number"
+  );
+  if (rows.length === 0) return ["Jalur exit 30 hari: belum ada SELL dengan konteks exit."];
+  const agg = (items: typeof rows) => {
+    const net = items.map((t) => (t.ctx?.pnlPercent as number) - ROUND_TRIP_COST_PCT);
+    const held = items.map((t) => t.ctx?.heldMinutes).filter((v): v is number => typeof v === "number");
+    const avgNet = net.reduce((a, b) => a + b, 0) / net.length;
+    const wins = net.filter((x) => x > 0).length;
+    const avgHeldH = held.length ? held.reduce((a, b) => a + b, 0) / held.length / 60 : null;
+    return { n: items.length, avgNet, winRate: wins / items.length, avgHeldH };
+  };
+  const lines: string[] = [`Jalur exit 30 hari (${rows.length} SELL dengan konteks, bersih setelah biaya ${ROUND_TRIP_COST_PCT}%):`];
+  const byReason = new Map<string, typeof rows>();
+  for (const t of rows) byReason.set(t.ctx!.exitReason as string, [...(byReason.get(t.ctx!.exitReason as string) ?? []), t]);
+  for (const [reason, items] of Array.from(byReason.entries()).sort((a, b) => b[1].length - a[1].length)) {
+    const a = agg(items);
+    lines.push(`${reason}: ${a.n} trade, menang ${pct(a.winRate)}, rata-rata ${a.avgNet.toFixed(2)}%${a.avgHeldH !== null ? `, ditahan rata-rata ${a.avgHeldH.toFixed(1)} jam` : ""}.`);
+  }
+  const byStrat = new Map<string, typeof rows>();
+  for (const t of rows) {
+    const k = t.ctx?.entryStrategy;
+    if (k) byStrat.set(k, [...(byStrat.get(k) ?? []), t]);
+  }
+  for (const [strat, items] of byStrat) {
+    const a = agg(items);
+    lines.push(`Strategi ${strat}: ${a.n} trade, menang ${pct(a.winRate)}, rata-rata ${a.avgNet.toFixed(2)}%.`);
+  }
+  return lines;
+}
+
 export function analyzeOps(input: OpsInput): OpsAnalysis {
   const recs: RecommendationDraft[] = [];
   const since = input.nowMs - DAY_MS;
@@ -199,6 +236,8 @@ export function analyzeOps(input: OpsInput): OpsAnalysis {
       });
     }
   }
+
+  for (const line of summarizeExitPaths(input.trades, input.nowMs)) trader.push(line);
 
   // ---------------- PAIR: pair potensial ----------------
   const pair: string[] = [];

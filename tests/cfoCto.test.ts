@@ -109,3 +109,27 @@ test("CFO: overshoot sebelum pengamat exit aktif (default) tidak lagi ditandai",
   ];
   assert.equal(roleRecs(analyzeOps(base({ trades, finance: fin(0) })), "CFO").length, 0);
 });
+
+import { summarizeExitPaths } from "../src/services/agents/analysis";
+
+test("Ringkasan jalur exit: kelompok per alasan + strategi, bersih setelah biaya", () => {
+  const mk = (exitReason: string, pnl: number, held: number, strat?: string) => ({
+    pair: "eth_idr", type: "SELL", mode: "live", price: 1, totalIdr: 15000, ts: NOW - 1000,
+    ctx: { exitReason, pnlPercent: pnl, heldMinutes: held, entryStrategy: strat },
+  });
+  const lines = summarizeExitPaths(
+    [mk("STOP_LOSS", -2.2, 180, "AURA_TREND"), mk("SIGNAL", -0.8, 420, "AURA_TREND"), mk("SIGNAL", 1.2, 300, "MOMENTUM")],
+    NOW
+  );
+  const text = lines.join("\n");
+  assert.match(text, /3 SELL dengan konteks/);
+  assert.match(text, /SIGNAL: 2 trade, menang 50%, rata-rata -0\.40%, ditahan rata-rata 6\.0 jam/);
+  assert.match(text, /STOP_LOSS: 1 trade, menang 0%, rata-rata -2\.80%/);
+  assert.match(text, /Strategi AURA_TREND: 2 trade/);
+});
+
+test("Ringkasan jalur exit: tanpa konteks -> pesan kosong, SELL lama diabaikan", () => {
+  assert.match(summarizeExitPaths([], NOW)[0], /belum ada SELL/);
+  const old = { pair: "a_idr", type: "SELL", mode: "live", price: 1, totalIdr: 1, ts: NOW - 40 * 86400_000, ctx: { exitReason: "STOP_LOSS", pnlPercent: -2 } };
+  assert.match(summarizeExitPaths([old], NOW)[0], /belum ada SELL/);
+});

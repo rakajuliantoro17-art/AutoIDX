@@ -37,3 +37,15 @@ test("engine: kedua SELL mengirim context dan exit membersihkan entryContext", (
   assert.equal((src.match(/entryContext: null/g) ?? []).length, 2);
   assert.match(src, /entryContext: buildEntryContext\(/);
 });
+
+test("entry context mencatat adx dan strategi bila ada, dan tidak menulis undefined", () => {
+  const withBoth = buildEntryContext({ entryPrice: 100, atr: 2, rsi: 50, slPercent: 3, tpPercent: 6, adx: 23.456, strategy: "AURA_TREND", nowMs: 1 });
+  assert.equal(withBoth.adx, 23.46);
+  assert.equal(withBoth.strategy, "AURA_TREND");
+  const without = buildEntryContext({ entryPrice: 100, atr: 2, rsi: 50, slPercent: 3, tpPercent: 6, nowMs: 1 });
+  assert.equal("adx" in without, false);
+  assert.equal("strategy" in without, false);
+  const exit = buildExitContext({ exitReason: "SIGNAL", entryPrice: 100, exitPrice: 99, entryContext: withBoth, nowMs: 61_000 });
+  assert.equal(exit.entry_adx, 23.46);
+  assert.equal(exit.entry_strategy, "AURA_TREND");
+});

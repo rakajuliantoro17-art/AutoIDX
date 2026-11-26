@@ -1524,6 +1524,8 @@ export class TradingEngine {
                 rsi: input.features.rsi,
                 slPercent: atrLevels.stopLossPercent,
                 tpPercent: atrLevels.takeProfitPercent,
+                adx: (input.features as { adx?: number }).adx,
+                strategy: strategyResult.strategy,
                 nowMs: Date.now(),
               }),
 

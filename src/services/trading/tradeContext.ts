@@ -14,6 +14,10 @@ export interface EntryContext {
   slPercent: number;
   tpPercent: number;
   rsi: number;
+  /** ADX saat entry (kekuatan tren); undefined bila tidak tersedia. */
+  adx?: number;
+  /** Nama strategi yang memicu BUY (mis. AURA_TREND, MOMENTUM). */
+  strategy?: string;
   enteredAtMs: number;
 }
 
@@ -31,16 +35,23 @@ export function buildEntryContext(i: {
   rsi: number;
   slPercent: number;
   tpPercent: number;
+  adx?: number;
+  strategy?: string;
   nowMs: number;
 }): EntryContext {
   const atrPct = i.entryPrice > 0 && Number.isFinite(i.atr) ? (i.atr / i.entryPrice) * 100 : 0;
-  return {
+  const ctx: EntryContext = {
     atrPercent: r2(atrPct),
     slPercent: r2(num(i.slPercent) ?? 0),
     tpPercent: r2(num(i.tpPercent) ?? 0),
     rsi: r2(num(i.rsi) ?? 0),
     enteredAtMs: i.nowMs,
   };
+  // Field opsional hanya ditulis bila ada (Firestore menolak undefined).
+  const adx = num(i.adx);
+  if (adx !== undefined && i.adx !== null) ctx.adx = r2(adx);
+  if (typeof i.strategy === "string" && i.strategy) ctx.strategy = i.strategy;
+  return ctx;
 }
 
 /** Konteks yang disimpan di dokumen trade SELL (field `ctx`). Nilai datar (aman untuk Firestore). */
@@ -55,10 +66,11 @@ export function buildExitContext(i: {
   if (i.entryPrice > 0 && i.exitPrice > 0) out.pnlPercent = r2((i.exitPrice / i.entryPrice - 1) * 100);
   const e = i.entryContext;
   if (e) {
-    for (const k of ["atrPercent", "slPercent", "tpPercent", "rsi"] as const) {
+    for (const k of ["atrPercent", "slPercent", "tpPercent", "rsi", "adx"] as const) {
       const v = num(e[k]);
       if (v !== undefined) out[`entry_${k}`] = v;
     }
+    if (typeof e.strategy === "string" && e.strategy) out.entry_strategy = e.strategy;
     const at = num(e.enteredAtMs);
     if (at && at > 0 && i.nowMs >= at) out.heldMinutes = Math.round((i.nowMs - at) / 60000);
   }
