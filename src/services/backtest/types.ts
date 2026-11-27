@@ -93,7 +93,8 @@ export interface BacktestConfig {
 
     strategy:string;
 
-
+    /** Opsional, default mati: gerbang entry untuk perbandingan Backtest. */
+    entryGates?:import("./entryGates").EntryGateConfig;
 
 }
 

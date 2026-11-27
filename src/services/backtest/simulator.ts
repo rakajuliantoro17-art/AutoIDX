@@ -72,6 +72,7 @@ from "@/services/strategy/manager";
 
 import type { IndicatorFeatureVector } from "@/services/indicators";
 
+import { evaluateEntryGates, candleRangePercent, VOL_LOOKBACK } from "./entryGates";
 import { buildFeatureVector, MIN_CANDLES_FOR_FEATURES } from "@/services/strategy/featureBuilder";
 
 import type { Candle } from "@/services/indodax/candles";
@@ -145,6 +146,9 @@ export class BacktestSimulator {
 
 
     private takeProfitPrice:number;
+
+    /** Jumlah BUY yang diblok gerbang, per alasan (untuk laporan perbandingan). */
+    public gateBlocks:Record<string,number> = {};
 
 
 
@@ -260,7 +264,33 @@ export class BacktestSimulator {
                 position
             );
 
-            if (decision?.action === "BUY" && !hasOpenPosition) {
+            let gateBlocked = false;
+
+            if (decision?.action === "BUY" && !hasOpenPosition && this.config.entryGates) {
+
+                const lv = RiskManager.calculateAtrStopLevels(candle.close, features.atr);
+                const hist = this.candleHistory;
+                const prev = hist
+                    .slice(Math.max(0, hist.length - 1 - VOL_LOOKBACK), hist.length - 1)
+                    .map(candleRangePercent);
+
+                const gate = evaluateEntryGates(this.config.entryGates, {
+                    adx: (features as { adx?: number }).adx,
+                    takeProfitPercent: lv.takeProfitPercent,
+                    roundTripCostPercent: (this.config.feeRate + this.config.slippage) * 2 * 100,
+                    lastRangePercent: candleRangePercent(candle),
+                    prevRangePercents: prev
+                });
+
+                if (!gate.ok) {
+                    gateBlocked = true;
+                    const k = gate.reason ?? "BLOCKED";
+                    this.gateBlocks[k] = (this.gateBlocks[k] ?? 0) + 1;
+                }
+
+            }
+
+            if (decision?.action === "BUY" && !hasOpenPosition && !gateBlocked) {
 
                 const filledPrice = this.executeBuy(candle);
 
@@ -631,7 +661,11 @@ export class BacktestSimulator {
 
             portfolio:
 
-                this.portfolio.getBalance()
+                this.portfolio.getBalance(),
+
+            gateBlocks:
+
+                this.gateBlocks
 
 
         };

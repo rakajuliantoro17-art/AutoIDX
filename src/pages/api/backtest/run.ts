@@ -101,7 +101,18 @@ export default async function handler(
       strategy = "EMA_CROSSOVER",
       feeRate = 0.003,
       slippage = 0.001,
+      entryGates: rawGates,
     } = rawBody;
+
+    // Gerbang entry opsional (Tahap 1): hanya angka >= 0 yang diterima.
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
+    const entryGates = rawGates && typeof rawGates === "object"
+      ? {
+          minAdx: num(rawGates.minAdx),
+          minMoveCostMultiple: num(rawGates.minMoveCostMultiple),
+          maxVolSpikeMultiple: num(rawGates.maxVolSpikeMultiple),
+        }
+      : undefined;
 
     // Normalize SAJA (trim/lowercase/format) -- BUKAN
     // PairValidator.validate()/TimeframeValidator.validate() yang
@@ -168,6 +179,7 @@ export default async function handler(
       feeRate: Number(feeRate),
       slippage: Number(slippage),
       strategy,
+      entryGates,
     };
 
     const { result: rawResult, duration } = backtestRunner.run(
@@ -227,6 +239,7 @@ export default async function handler(
       trades: result.trades,
       candleCount: candles.length,
       durationMs: duration,
+      gateBlocks: rawResult.gateBlocks ?? {},
     });
   } catch (error) {
     console.error("[BACKTEST RUN ERROR]", error);
