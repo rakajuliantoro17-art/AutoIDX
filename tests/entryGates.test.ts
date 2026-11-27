@@ -30,3 +30,9 @@ test("candleRangePercent", () => {
   assert.equal(candleRangePercent({ high: 102, low: 98, close: 100 }), 4);
   assert.equal(candleRangePercent({ high: 1, low: 1, close: 0 }), 0);
 });
+
+test("EMA bullish wajib: diblok bila cepat <= lambat; data kosong tidak menebak", () => {
+  assert.deepEqual(evaluateEntryGates({ requireEmaBullish: true }, { ...base, emaFast: 9, emaSlow: 10 }), { ok: false, reason: "EMA_NOT_BULLISH" });
+  assert.equal(evaluateEntryGates({ requireEmaBullish: true }, { ...base, emaFast: 11, emaSlow: 10 }).ok, true);
+  assert.equal(evaluateEntryGates({ requireEmaBullish: true }, base).ok, true);
+});

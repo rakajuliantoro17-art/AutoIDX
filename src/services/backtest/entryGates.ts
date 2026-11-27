@@ -11,10 +11,14 @@ export interface EntryGateConfig {
   minMoveCostMultiple?: number;
   /** Blok BUY bila range candle terakhir > kelipatan ini x rata-rata range sebelumnya. 0/undefined = mati. */
   maxVolSpikeMultiple?: number;
+  /** true = BUY wajib EMA cepat > EMA lambat (di strategi asli ini hanya berbobot). */
+  requireEmaBullish?: boolean;
 }
 
 export interface EntryGateInput {
   adx?: number;
+  emaFast?: number;
+  emaSlow?: number;
   /** Persen take-profit hasil kalkulasi ATR untuk entry ini. */
   takeProfitPercent: number;
   /** Biaya bolak-balik dalam persen (fee 2 sisi + slippage 2 sisi). */
@@ -26,7 +30,7 @@ export interface EntryGateInput {
 
 export interface EntryGateResult {
   ok: boolean;
-  reason?: "SIDEWAYS" | "MOVE_TOO_SMALL" | "VOL_SPIKE";
+  reason?: "SIDEWAYS" | "EMA_NOT_BULLISH" | "MOVE_TOO_SMALL" | "VOL_SPIKE";
 }
 
 export const VOL_LOOKBACK = 20;
@@ -40,6 +44,16 @@ export function evaluateEntryGates(
   input: EntryGateInput
 ): EntryGateResult {
   if (!cfg) return { ok: true };
+
+  if (cfg.requireEmaBullish) {
+    if (
+      typeof input.emaFast === "number" &&
+      typeof input.emaSlow === "number" &&
+      !(input.emaFast > input.emaSlow)
+    ) {
+      return { ok: false, reason: "EMA_NOT_BULLISH" };
+    }
+  }
 
   if (cfg.minAdx && cfg.minAdx > 0) {
     // ADX tidak tersedia -> tidak diblok (tidak menebak).

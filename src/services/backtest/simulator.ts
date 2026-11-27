@@ -150,6 +150,9 @@ export class BacktestSimulator {
     /** Jumlah BUY yang diblok gerbang, per alasan (untuk laporan perbandingan). */
     public gateBlocks:Record<string,number> = {};
 
+    /** Waktu candle saat BUY terisi (jam simulasi, bukan jam dinding). */
+    private entryTimestamp = 0;
+
 
 
 
@@ -276,6 +279,8 @@ export class BacktestSimulator {
 
                 const gate = evaluateEntryGates(this.config.entryGates, {
                     adx: (features as { adx?: number }).adx,
+                    emaFast: (features as { emaFast?: number }).emaFast,
+                    emaSlow: (features as { emaSlow?: number }).emaSlow,
                     takeProfitPercent: lv.takeProfitPercent,
                     roundTripCostPercent: (this.config.feeRate + this.config.slippage) * 2 * 100,
                     lastRangePercent: candleRangePercent(candle),
@@ -439,6 +444,8 @@ export class BacktestSimulator {
 
             );
 
+            this.entryTimestamp = candle.timestamp;
+
             return fill.executionPrice;
 
         }
@@ -480,7 +487,7 @@ export class BacktestSimulator {
 
             id:
 
-                "TRD-"+Date.now(),
+                "TRD-"+(this.trades.length+1)+"-"+candle.timestamp,
 
 
             pair:

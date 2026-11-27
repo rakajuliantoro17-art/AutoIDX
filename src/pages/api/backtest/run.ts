@@ -111,6 +111,7 @@ export default async function handler(
           minAdx: num(rawGates.minAdx),
           minMoveCostMultiple: num(rawGates.minMoveCostMultiple),
           maxVolSpikeMultiple: num(rawGates.maxVolSpikeMultiple),
+          requireEmaBullish: rawGates.requireEmaBullish === true ? true : undefined,
         }
       : undefined;
 
@@ -240,6 +241,9 @@ export default async function handler(
       candleCount: candles.length,
       durationMs: duration,
       gateBlocks: rawResult.gateBlocks ?? {},
+      requestedDays: Number(days),
+      firstCandleAt: candles[0].timestamp,
+      lastCandleAt: candles[candles.length - 1].timestamp,
     });
   } catch (error) {
     console.error("[BACKTEST RUN ERROR]", error);

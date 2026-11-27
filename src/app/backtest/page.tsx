@@ -69,6 +69,15 @@ interface RunResponse {
   candleCount: number;
   durationMs: number;
   trades?: BacktestTradeRow[];
+  coveredDays?: number;
+  requestedDays?: number;
+  firstCandleAt?: number;
+  lastCandleAt?: number;
+  gateBlocks?: Record<string, number>;
+  benchmark?: {
+    buyHoldReturnPercent: number;
+    strategyReturnPercent: number;
+  };
 }
 
 const TIMEFRAME_OPTIONS = [
@@ -79,7 +88,15 @@ const TIMEFRAME_OPTIONS = [
 const STRATEGY_OPTIONS = [
   { value: "EMA_CROSSOVER", label: "EMA 9 / EMA 21 Crossover" },
   { value: "AURA_TREND", label: "AURA Trend (EMA + MACD + ADX + RSI)" },
+  { value: "MOMENTUM", label: "Momentum (RSI + Stochastic + MACD)" },
 ];
+
+const GATE_LABELS: Record<string, string> = {
+  SIDEWAYS: "ADX di bawah minimum",
+  EMA_NOT_BULLISH: "EMA belum bullish",
+  MOVE_TOO_SMALL: "TP terlalu kecil vs biaya",
+  VOL_SPIKE: "Lonjakan volatilitas",
+};
 
 function formatIdr(value: number): string {
   return formatIDR(value);
@@ -101,6 +118,11 @@ export default function BacktestPage() {
   const [days, setDays] = useState(30);
   const [strategy, setStrategy] = useState(STRATEGY_OPTIONS[0].value);
   const [initialCapital, setInitialCapital] = useState(1000000);
+  // Gerbang entry opsional (eksperimen Backtest saja; kosong/0 = mati).
+  const [minAdx, setMinAdx] = useState(0);
+  const [minMoveCostMultiple, setMinMoveCostMultiple] = useState(0);
+  const [maxVolSpikeMultiple, setMaxVolSpikeMultiple] = useState(0);
+  const [requireEmaBullish, setRequireEmaBullish] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +152,12 @@ export default function BacktestPage() {
           days,
           strategy,
           initialCapital,
+          entryGates: {
+            minAdx,
+            minMoveCostMultiple,
+            maxVolSpikeMultiple,
+            requireEmaBullish,
+          },
         }),
       });
 
@@ -203,7 +231,7 @@ export default function BacktestPage() {
             <input
               type="number"
               min={1}
-              max={90}
+              max={365}
               className="mt-2 w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2"
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
@@ -241,6 +269,57 @@ export default function BacktestPage() {
           </div>
         </div>
 
+        <div className="mt-6">
+          <p className="text-sm font-semibold">Gerbang entry (opsional, 0 = mati)</p>
+          <div className="mt-3 grid gap-4 md:grid-cols-4">
+            <div>
+              <label className="text-sm text-[var(--text-secondary)]">ADX minimum</label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                className="mt-2 w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2"
+                value={minAdx}
+                onChange={(e) => setMinAdx(Number(e.target.value))}
+                disabled={loading}
+              />
+            </div>
+            <div>
+              <label className="text-sm text-[var(--text-secondary)]">TP minimal (x biaya bolak-balik)</label>
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                className="mt-2 w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2"
+                value={minMoveCostMultiple}
+                onChange={(e) => setMinMoveCostMultiple(Number(e.target.value))}
+                disabled={loading}
+              />
+            </div>
+            <div>
+              <label className="text-sm text-[var(--text-secondary)]">Maks lonjakan volatilitas (x rata-rata)</label>
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                className="mt-2 w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2"
+                value={maxVolSpikeMultiple}
+                onChange={(e) => setMaxVolSpikeMultiple(Number(e.target.value))}
+                disabled={loading}
+              />
+            </div>
+            <label className="mt-7 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={requireEmaBullish}
+                onChange={(e) => setRequireEmaBullish(e.target.checked)}
+                disabled={loading}
+              />
+              EMA cepat &gt; lambat wajib
+            </label>
+          </div>
+        </div>
+
         <button
           onClick={runBacktest}
           disabled={loading}
@@ -251,6 +330,32 @@ export default function BacktestPage() {
 
         {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
       </div>
+
+      {data &&
+        data.coveredDays !== undefined &&
+        data.requestedDays !== undefined &&
+        data.coveredDays < data.requestedDays - 1 && (
+          <div className="card border border-amber-400/40 text-sm text-amber-300">
+            Data dibatasi 1000 candle: hanya {data.coveredDays} dari {data.requestedDays} hari yang diminta
+            yang benar-benar diuji. Pakai timeframe lebih besar (mis. 4 Jam) untuk rentang lebih panjang.
+          </div>
+        )}
+
+      {data?.benchmark && (
+        <div className="card text-sm">
+          Buy &amp; hold periode yang sama:{" "}
+          <span className="font-bold">{data.benchmark.buyHoldReturnPercent}%</span> · Strategi:{" "}
+          <span className="font-bold">{data.benchmark.strategyReturnPercent}%</span>
+          {data.gateBlocks && Object.keys(data.gateBlocks).length > 0 && (
+            <p className="mt-2 text-[var(--text-secondary)]">
+              BUY diblok gerbang:{" "}
+              {Object.entries(data.gateBlocks)
+                .map(([k, v]) => `${GATE_LABELS[k] ?? k}: ${v}`)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Summary */}
       <div className="grid gap-6 md:grid-cols-4">
@@ -267,8 +372,13 @@ export default function BacktestPage() {
         <div className="card">
           <p className="text-sm text-[var(--text-secondary)]">Testing Period</p>
           <h2 className="mt-2 text-lg font-bold">
-            {data ? `${days} Hari` : "-"}
+            {data ? `${data.coveredDays ?? days} Hari` : "-"}
           </h2>
+          {data?.firstCandleAt && data?.lastCandleAt && (
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              {formatDate(data.firstCandleAt)} - {formatDate(data.lastCandleAt)}
+            </p>
+          )}
         </div>
 
         <div className="card">
