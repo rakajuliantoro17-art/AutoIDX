@@ -89,7 +89,7 @@ const STRATEGY_OPTIONS = [
   { value: "EMA_CROSSOVER", label: "EMA 9 / EMA 21 Crossover" },
   { value: "AURA_TREND", label: "AURA Trend (EMA + MACD + ADX + RSI)" },
   { value: "MOMENTUM", label: "Momentum (RSI + Stochastic + MACD)" },
-  { value: "AURA_QUALITY", label: "AURA Quality (kandidat: AURA Trend + EMA wajib + ADX 30)" },
+  { value: "AURA_QUALITY", label: "AURA Quality (kandidat: AURA Trend + EMA wajib)" },
 ];
 
 interface BatchPairResult {

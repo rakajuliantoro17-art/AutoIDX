@@ -79,8 +79,12 @@ export function evaluateEntryGates(
   return { ok: true };
 }
 
-/** Preset kandidat "AURA_QUALITY" (hanya Backtest): AURA_TREND + EMA wajib + ADX >= 30. */
-export const QUALITY_PRESET: EntryGateConfig = { minAdx: 30, requireEmaBullish: true };
+/**
+ * Preset kandidat "AURA_QUALITY" (hanya Backtest): AURA_TREND + EMA wajib.
+ * ADX >= 30 sengaja DIBUANG: membantu di ETH 2026 tapi merugikan di ETH 2021
+ * (simulasi 28 Nov 2026), jadi tidak robust. EMA wajib memperbaiki hasil di semua jendela uji.
+ */
+export const QUALITY_PRESET: EntryGateConfig = { requireEmaBullish: true };
 
 /**
  * Terjemahkan nama strategi dari API Backtest. AURA_QUALITY BUKAN strategi
