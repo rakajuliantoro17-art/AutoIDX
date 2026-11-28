@@ -36,3 +36,17 @@ test("EMA bullish wajib: diblok bila cepat <= lambat; data kosong tidak menebak"
   assert.equal(evaluateEntryGates({ requireEmaBullish: true }, { ...base, emaFast: 11, emaSlow: 10 }).ok, true);
   assert.equal(evaluateEntryGates({ requireEmaBullish: true }, base).ok, true);
 });
+
+import { resolveBacktestStrategy, parseEntryGates, QUALITY_PRESET } from "../src/services/backtest/entryGates";
+
+test("AURA_QUALITY = AURA_TREND + preset; gerbang manual menimpa; strategi lain tak berubah", () => {
+  assert.deepEqual(resolveBacktestStrategy("AURA_QUALITY", undefined), { strategy: "AURA_TREND", entryGates: QUALITY_PRESET });
+  assert.equal(resolveBacktestStrategy("AURA_QUALITY", { minAdx: 35 }).entryGates?.minAdx, 35);
+  assert.equal(resolveBacktestStrategy("AURA_QUALITY", { minAdx: undefined }).entryGates?.minAdx, 30);
+  assert.deepEqual(resolveBacktestStrategy("MOMENTUM", undefined), { strategy: "MOMENTUM", entryGates: undefined });
+});
+
+test("parseEntryGates menolak nilai tak valid", () => {
+  assert.equal(parseEntryGates(null), undefined);
+  assert.deepEqual(parseEntryGates({ minAdx: -3, minMoveCostMultiple: "x", maxVolSpikeMultiple: 2, requireEmaBullish: "true" }), { minAdx: undefined, minMoveCostMultiple: undefined, maxVolSpikeMultiple: 2, requireEmaBullish: undefined });
+});

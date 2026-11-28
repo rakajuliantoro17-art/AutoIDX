@@ -78,3 +78,40 @@ export function evaluateEntryGates(
 
   return { ok: true };
 }
+
+/** Preset kandidat "AURA_QUALITY" (hanya Backtest): AURA_TREND + EMA wajib + ADX >= 30. */
+export const QUALITY_PRESET: EntryGateConfig = { minAdx: 30, requireEmaBullish: true };
+
+/**
+ * Terjemahkan nama strategi dari API Backtest. AURA_QUALITY BUKAN strategi
+ * terdaftar di strategyManager/registry (supaya tak ikut mempengaruhi cek
+ * kontradiksi di jalur live): ia AURA_TREND + gerbang preset.
+ */
+export function resolveBacktestStrategy(
+  name: string,
+  gates: EntryGateConfig | undefined
+): { strategy: string; entryGates: EntryGateConfig | undefined } {
+  if (name === "AURA_QUALITY") {
+    return { strategy: "AURA_TREND", entryGates: { ...QUALITY_PRESET, ...stripUndefined(gates) } };
+  }
+  return { strategy: name, entryGates: gates };
+}
+
+function stripUndefined(g: EntryGateConfig | undefined): EntryGateConfig {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(g ?? {})) if (v !== undefined) out[k] = v;
+  return out as EntryGateConfig;
+}
+
+/** Ambil gerbang dari body request: hanya angka > 0 dan boolean true yang diterima. */
+export function parseEntryGates(raw: unknown): EntryGateConfig | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
+  return {
+    minAdx: num(r.minAdx),
+    minMoveCostMultiple: num(r.minMoveCostMultiple),
+    maxVolSpikeMultiple: num(r.maxVolSpikeMultiple),
+    requireEmaBullish: r.requireEmaBullish === true ? true : undefined,
+  };
+}

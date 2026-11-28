@@ -89,7 +89,34 @@ const STRATEGY_OPTIONS = [
   { value: "EMA_CROSSOVER", label: "EMA 9 / EMA 21 Crossover" },
   { value: "AURA_TREND", label: "AURA Trend (EMA + MACD + ADX + RSI)" },
   { value: "MOMENTUM", label: "Momentum (RSI + Stochastic + MACD)" },
+  { value: "AURA_QUALITY", label: "AURA Quality (kandidat: AURA Trend + EMA wajib + ADX 30)" },
 ];
+
+interface BatchPairResult {
+  pair: string;
+  status: "OK" | "ERROR";
+  error?: string;
+  returnPercent?: number;
+  buyHoldReturnPercent?: number;
+  totalTrades?: number;
+  winRate?: number;
+  maxDrawdown?: number;
+  profitFactor?: number;
+}
+
+interface BatchResponse {
+  results: BatchPairResult[];
+  note?: string;
+  aggregate: {
+    pairsTested: number;
+    pairsFailed: number;
+    avgReturnPercent: number;
+    avgWinRate: number;
+    profitablePairs: number;
+  } | null;
+}
+
+const DEFAULT_BATCH_PAIRS = "btc_idr,eth_idr,xrp_idr,sol_idr,doge_idr,ada_idr";
 
 const GATE_LABELS: Record<string, string> = {
   SIDEWAYS: "ADX di bawah minimum",
@@ -128,6 +155,50 @@ export default function BacktestPage() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<RunResponse | null>(null);
   const { user } = useAuth();
+
+  const [batchPairs, setBatchPairs] = useState(DEFAULT_BATCH_PAIRS);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const [batchData, setBatchData] = useState<BatchResponse | null>(null);
+
+  async function runBatch() {
+    setBatchLoading(true);
+    setBatchError(null);
+    try {
+      if (!user) {
+        throw new Error("Silakan login dulu untuk menjalankan batch.");
+      }
+      const idToken = await user.getIdToken();
+      const pairs = batchPairs
+        .split(",")
+        .map((p) => p.trim().toLowerCase())
+        .filter(Boolean);
+      const response = await fetch("/api/backtest/batch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          pairs,
+          timeframe,
+          days,
+          strategy,
+          initialCapital,
+          entryGates: { minAdx, minMoveCostMultiple, maxVolSpikeMultiple, requireEmaBullish },
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok) {
+        throw new Error(json?.error ?? "Gagal menjalankan batch.");
+      }
+      setBatchData(json);
+    } catch (err) {
+      setBatchError(err instanceof Error ? err.message : "Gagal menjalankan batch.");
+    } finally {
+      setBatchLoading(false);
+    }
+  }
 
   async function runBacktest() {
     setLoading(true);
@@ -500,6 +571,79 @@ export default function BacktestPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Batch: strategi + gerbang yang sama di banyak pair sekaligus */}
+      <div className="card">
+        <h2 className="text-xl font-semibold">Uji Banyak Pair</h2>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
+          Memakai timeframe, periode, strategi, dan gerbang di atas. Pisahkan pair dengan koma (maks 15).
+          Bandingkan Return dengan Buy &amp; Hold per pair, bukan hanya angka rata-rata.
+        </p>
+        <input
+          type="text"
+          className="mt-4 w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2"
+          value={batchPairs}
+          onChange={(e) => setBatchPairs(e.target.value)}
+          disabled={batchLoading}
+        />
+        <button
+          onClick={runBatch}
+          disabled={batchLoading}
+          className="mt-4 rounded-lg bg-emerald-500 px-6 py-3 font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {batchLoading ? "Menjalankan..." : "Run Batch"}
+        </button>
+        {batchError && <p className="mt-4 text-sm text-red-400">{batchError}</p>}
+        {batchData?.note && <p className="mt-4 text-sm text-amber-400">{batchData.note}</p>}
+        {batchData?.aggregate && (
+          <p className="mt-4 text-sm">
+            {batchData.aggregate.pairsTested} pair diuji · rata-rata return{" "}
+            <span className="font-bold">{batchData.aggregate.avgReturnPercent}%</span> · win rate rata-rata{" "}
+            {batchData.aggregate.avgWinRate}% · pair untung {batchData.aggregate.profitablePairs}/
+            {batchData.aggregate.pairsTested}
+          </p>
+        )}
+        {batchData && batchData.results.length > 0 && (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b border-white/10">
+                <tr>
+                  <th className="py-3 text-left">Pair</th>
+                  <th className="text-left">Return</th>
+                  <th className="text-left">Buy &amp; Hold</th>
+                  <th className="text-left">Win Rate</th>
+                  <th className="text-left">Trades</th>
+                  <th className="text-left">Max DD</th>
+                  <th className="text-left">PF</th>
+                </tr>
+              </thead>
+              <tbody>
+                {batchData.results.map((r) => (
+                  <tr key={r.pair} className="border-b border-white/5">
+                    <td className="py-3">{r.pair.replace("_", "/").toUpperCase()}</td>
+                    {r.status === "ERROR" ? (
+                      <td colSpan={6} className="text-sm text-red-400">
+                        {r.error}
+                      </td>
+                    ) : (
+                      <>
+                        <td className={(r.returnPercent ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}>
+                          {r.returnPercent}%
+                        </td>
+                        <td>{r.buyHoldReturnPercent}%</td>
+                        <td>{r.winRate}%</td>
+                        <td>{r.totalTrades}</td>
+                        <td className="text-red-400">{r.maxDrawdown}%</td>
+                        <td>{r.profitFactor}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </section>
   );

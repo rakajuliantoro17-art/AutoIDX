@@ -13,6 +13,7 @@ BacktestReport.
 import type { NextApiRequest, NextApiResponse } from "next";
 import { verifyOperatorAccess } from "@/lib/auth/operatorAuth";
 
+import { parseEntryGates, resolveBacktestStrategy } from "@/services/backtest/entryGates";
 import { getCandles } from "@/services/indodax/candles";
 import backtestRunner from "@/services/backtest/runner";
 import backtestReport from "@/services/backtest/report";
@@ -63,7 +64,7 @@ const CANDLES_PER_DAY: Record<string, number> = {
 
 const MAX_CANDLES = 1000;
 
-const VALID_STRATEGIES = ["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM"];
+const VALID_STRATEGIES = ["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY"];
 
 export default async function handler(
   req: NextApiRequest,
@@ -104,16 +105,7 @@ export default async function handler(
       entryGates: rawGates,
     } = rawBody;
 
-    // Gerbang entry opsional (Tahap 1): hanya angka >= 0 yang diterima.
-    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
-    const entryGates = rawGates && typeof rawGates === "object"
-      ? {
-          minAdx: num(rawGates.minAdx),
-          minMoveCostMultiple: num(rawGates.minMoveCostMultiple),
-          maxVolSpikeMultiple: num(rawGates.maxVolSpikeMultiple),
-          requireEmaBullish: rawGates.requireEmaBullish === true ? true : undefined,
-        }
-      : undefined;
+    const parsedGates = parseEntryGates(rawGates);
 
     // Normalize SAJA (trim/lowercase/format) -- BUKAN
     // PairValidator.validate()/TimeframeValidator.validate() yang
@@ -179,8 +171,7 @@ export default async function handler(
       initialCapital: Number(initialCapital),
       feeRate: Number(feeRate),
       slippage: Number(slippage),
-      strategy,
-      entryGates,
+      ...resolveBacktestStrategy(strategy, parsedGates),
     };
 
     const { result: rawResult, duration } = backtestRunner.run(

@@ -33,6 +33,7 @@ pair yang diuji cukup banyak.
 import type { NextApiRequest, NextApiResponse } from "next";
 import { verifyOperatorAccess } from "@/lib/auth/operatorAuth";
 
+import { parseEntryGates, resolveBacktestStrategy } from "@/services/backtest/entryGates";
 import { getCandles } from "@/services/indodax/candles";
 import backtestRunner from "@/services/backtest/runner";
 import metricsEngine from "@/services/backtest/metrics";
@@ -139,7 +140,13 @@ export default async function handler(
       strategy = "AURA_TREND",
       feeRate = 0.003,
       slippage = 0.001,
+      entryGates: rawGates,
     } = req.body ?? {};
+
+    if (!["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY"].includes(strategy)) {
+      return res.status(HTTP_BAD_REQUEST).json({ error: `Strategi tidak dikenal: "${strategy}".` });
+    }
+    const parsedGates = parseEntryGates(rawGates);
 
     const resolution = RESOLUTION_BY_TIMEFRAME[timeframe];
 
@@ -219,7 +226,7 @@ export default async function handler(
             initialCapital: Number(initialCapital),
             feeRate: Number(feeRate),
             slippage: Number(slippage),
-            strategy,
+            ...resolveBacktestStrategy(strategy, parsedGates),
           };
 
           const { result: rawResult } = backtestRunner.run(candles, config);
