@@ -482,6 +482,19 @@ export class BacktestSimulator {
 
 
 
+        
+        // Profit BERSIH setelah fee beli+jual (portfolio sudah memotong
+        // fee dari kas; sebelumnya tabel/PF/win rate memakai selisih
+        // harga KOTOR sehingga tak cocok dengan Net Profit).
+        const feePaid =
+            (closed.entryPrice + closed.exitPrice) *
+            closed.quantity *
+            this.config.feeRate;
+        const netProfit = closed.profitLoss - feePaid;
+        const cost = closed.entryPrice * closed.quantity;
+        const netReturnPercent =
+            cost > 0 ? (netProfit / cost) * 100 : 0;
+
         this.trades.push({
 
 
@@ -511,30 +524,23 @@ export class BacktestSimulator {
 
 
             profitLoss:
-
-                closed.profitLoss,
+                netProfit,
 
 
             returnPercent:
+                netReturnPercent,
 
-                closed.returnPercent,
 
-
+            // Jam simulasi (timestamp candle), BUKAN Date.now() dari portfolio.
             duration:
-
-                closed.closedAt -
-
-                closed.openedAt,
-
+                candle.timestamp -
+                this.entryTimestamp,
 
             openedAt:
-
-                closed.openedAt,
-
+                this.entryTimestamp,
 
             closedAt:
-
-                closed.closedAt
+                candle.timestamp
 
 
         });
