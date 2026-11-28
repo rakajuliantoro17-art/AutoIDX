@@ -85,6 +85,7 @@ import RiskManager from "./risk";
 import automationNotifier from "@/services/automation/notifier";
 import { isFeatureEnabled } from "@/services/firebase/featureFlags";
 import { calculateTrailingStop } from "@/services/trading/trailingStop";
+import { checkEmaBullishGate, resolveRequireEmaBullish } from "./emaGate";
 import { checkSlWidthCap, resolveMaxEntrySlPercent } from "@/services/trading/slWidthCap";
 import { buildEntryContext, buildExitContext } from "@/services/trading/tradeContext";
 import { checkPortfolioExposure } from "@/services/trading/exposure";
@@ -1364,6 +1365,31 @@ export class TradingEngine {
                 timestamp: new Date().toISOString(),
               };
             }
+          }
+
+          // Gerbang EMA bullish wajib (AURA_TREND; default MATI, env
+          // BOT_REQUIRE_EMA_BULLISH). Memblokir BUY saja, tidak SELL.
+          const emaGate = checkEmaBullishGate(
+            resolveRequireEmaBullish(process.env.BOT_REQUIRE_EMA_BULLISH),
+            strategyResult.strategy,
+            input.features as { emaFast?: number; emaSlow?: number }
+          );
+          if (!emaGate.ok) {
+            await recordLog(
+              "RISK",
+              "info",
+              `[EMA BELUM BULLISH] BUY ${input.pair.toUpperCase()} diblokir: EMA cepat ${emaGate.emaFast} <= EMA lambat ${emaGate.emaSlow}. Env BOT_REQUIRE_EMA_BULLISH.`
+            );
+            return {
+              success: true,
+              signal: "HOLD",
+              confidence: decision.confidence,
+              reason: `[EMA BELUM BULLISH] EMA cepat <= EMA lambat; BUY ditahan (BOT_REQUIRE_EMA_BULLISH).`,
+              actionExecuted: false,
+              riskBlocked: true,
+              mode: modeLabel,
+              timestamp: new Date().toISOString(),
+            };
           }
 
           // Guard sellability (live): posisi harus tetap >= minimum order
