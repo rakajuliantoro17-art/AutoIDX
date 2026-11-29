@@ -64,7 +64,7 @@ const CANDLES_PER_DAY: Record<string, number> = {
 
 const MAX_CANDLES = 1000;
 
-const VALID_STRATEGIES = ["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY"];
+const VALID_STRATEGIES = ["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY", "AURA_BREAKOUT"];
 
 export default async function handler(
   req: NextApiRequest,

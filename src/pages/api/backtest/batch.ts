@@ -143,7 +143,7 @@ export default async function handler(
       entryGates: rawGates,
     } = req.body ?? {};
 
-    if (!["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY"].includes(strategy)) {
+    if (!["AURA_TREND", "EMA_CROSSOVER", "MOMENTUM", "AURA_QUALITY", "AURA_BREAKOUT"].includes(strategy)) {
       return res.status(HTTP_BAD_REQUEST).json({ error: `Strategi tidak dikenal: "${strategy}".` });
     }
     const parsedGates = parseEntryGates(rawGates);

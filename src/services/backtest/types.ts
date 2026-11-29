@@ -99,6 +99,9 @@ export interface BacktestConfig {
     /** Opsional (eksperimen): filter rezim pasar eksternal, mis. BTC di atas EMA. false = BUY ditahan. */
     allowEntryAt?:(timestamp:number)=>boolean;
 
+    /** Opsional (kandidat AURA_BREAKOUT): sinyal BUY diganti aturan breakout + batas waktu tahan. */
+    breakout?:import("./breakoutSignal").BreakoutConfig;
+
 }
 
 

@@ -4,6 +4,8 @@
  * membandingkan hasil dengan/tanpa gerbang -- tidak menyentuh live.
  */
 
+import { DEFAULT_BREAKOUT, type BreakoutConfig } from "./breakoutSignal";
+
 export interface EntryGateConfig {
   /** Blok BUY bila ADX < nilai ini. 0/undefined = mati. */
   minAdx?: number;
@@ -94,7 +96,11 @@ export const QUALITY_PRESET: EntryGateConfig = { requireEmaBullish: true };
 export function resolveBacktestStrategy(
   name: string,
   gates: EntryGateConfig | undefined
-): { strategy: string; entryGates: EntryGateConfig | undefined } {
+): { strategy: string; entryGates: EntryGateConfig | undefined; breakout?: BreakoutConfig } {
+  if (name === "AURA_BREAKOUT") {
+    // Fitur/ATR tetap dari AURA_TREND; sinyal BUY diganti aturan breakout di simulator.
+    return { strategy: "AURA_TREND", entryGates: gates, breakout: DEFAULT_BREAKOUT };
+  }
   if (name === "AURA_QUALITY") {
     return { strategy: "AURA_TREND", entryGates: { ...QUALITY_PRESET, ...stripUndefined(gates) } };
   }

@@ -87,6 +87,7 @@ import fillSimulator
 
 from "./execution/fillSimulator";
 
+import { evaluateBreakout } from "./breakoutSignal";
 import VirtualPortfolio
 
 from "./portfolio/virtualPortfolio";
@@ -152,6 +153,9 @@ export class BacktestSimulator {
 
     /** Waktu candle saat BUY terisi (jam simulasi, bukan jam dinding). */
     private entryTimestamp = 0;
+
+    /** Indeks candleHistory saat BUY terisi (untuk batas waktu tahan breakout). */
+    private entryBarIndex = -1;
 
 
 
@@ -261,11 +265,27 @@ export class BacktestSimulator {
             const position: "NONE" | "LONG" =
                 hasOpenPosition ? "LONG" : "NONE";
 
-            const decision = coreStrategyEngine.evaluate(
+            let decision = coreStrategyEngine.evaluate(
                 this.strategyName,
                 features,
                 position
             );
+
+            if (this.config.breakout) {
+
+                // Kandidat AURA_BREAKOUT: BUY murni dari aturan breakout, SELL dari SL/TP ATR
+                // di atas atau batas waktu tahan (bukan sinyal SELL strategi AURA_TREND).
+                const bo = this.config.breakout;
+                const buy = !hasOpenPosition && evaluateBreakout(
+                    this.candleHistory,
+                    (features as { adx?: number }).adx,
+                    bo
+                );
+                const timeStop = hasOpenPosition && this.entryBarIndex >= 0 &&
+                    this.candleHistory.length - 1 - this.entryBarIndex >= bo.maxHoldBars;
+                decision = { ...(decision ?? {}), action: buy ? "BUY" : timeStop ? "SELL" : "HOLD" } as typeof decision;
+
+            }
 
             let gateBlocked = false;
 
@@ -316,6 +336,7 @@ export class BacktestSimulator {
 
                     this.stopLossPrice = atrLevels.stopLossPrice;
                     this.takeProfitPrice = atrLevels.takeProfitPrice;
+                    this.entryBarIndex = this.candleHistory.length - 1;
 
                 }
 

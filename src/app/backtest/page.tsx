@@ -90,6 +90,7 @@ const STRATEGY_OPTIONS = [
   { value: "AURA_TREND", label: "AURA Trend (EMA + MACD + ADX + RSI)" },
   { value: "MOMENTUM", label: "Momentum (RSI + Stochastic + MACD)" },
   { value: "AURA_QUALITY", label: "AURA Quality (kandidat: AURA Trend + EMA wajib)" },
+  { value: "AURA_BREAKOUT", label: "AURA Breakout (kandidat eksperimen, uji di 1 jam)" },
 ];
 
 interface BatchPairResult {
