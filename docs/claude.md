@@ -1397,3 +1397,7 @@ Mencakup Phase 44, 45, 47, 49 (Phase 50 menunggu hasil soak/canary).
 ### Session Log 69 -- Gerbang EMA bullish wajib di jalur live (default MATI) (28 Nov 2026)
 - Atas persetujuan pemilik ("Nomor 1 dulu, bisa di push ke main dan live"): `services/trading/emaGate.ts` + guard di `engine.ts` (sebelum guard sellability). Bila env `BOT_REQUIRE_EMA_BULLISH=true`, BUY strategi AURA_TREND diblokir saat EMA cepat <= EMA lambat (log `[EMA BELUM BULLISH]`, riskBlocked). Hanya BUY; SELL/SL/TP tak berubah; strategi lain tak terpengaruh; data EMA kosong tidak diblok.
 - Default MATI: perilaku live tidak berubah sampai env diisi di Vercel (Production) dan redeploy. Dasar: Log 67-68 (30/40 pair-jendela lebih baik dari AURA_TREND biasa; jendela terbaru -1,9% vs -17,6%), tetapi belum mengalahkan entry acak (12/40) -> uji Paper/canary, evaluasi pada >= 10 SELL baru. 234 tes lulus.
+
+### Session Log 70 -- BOT_REQUIRE_EMA_BULLISH=true dinyalakan di Production (29 Nov 2026)
+- Atas permintaan pemilik ("Kamu bisa menambahkan di vercel saya"), env `BOT_REQUIRE_EMA_BULLISH=true` (plain, Production) ditambahkan lewat Vercel MCP dan dideploy via commit ini. Berlaku untuk BUY AURA_TREND (mode BALANCED) sejak deploy ini; eksperimen "EMA wajib" dimulai.
+- Evaluasi: setelah >= 10 SELL baru. Matikan (ubah ke `false`/hapus env + redeploy) bila win rate < 40% atau rata-rata bersih < -0,5%/trade. Jangan ubah parameter lain selama evaluasi. Pantau log `[EMA BELUM BULLISH]` (jumlah BUY yang ditahan).
