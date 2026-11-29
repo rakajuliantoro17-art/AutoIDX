@@ -1401,3 +1401,8 @@ Mencakup Phase 44, 45, 47, 49 (Phase 50 menunggu hasil soak/canary).
 ### Session Log 70 -- BOT_REQUIRE_EMA_BULLISH=true dinyalakan di Production (29 Nov 2026)
 - Atas permintaan pemilik ("Kamu bisa menambahkan di vercel saya"), env `BOT_REQUIRE_EMA_BULLISH=true` (plain, Production) ditambahkan lewat Vercel MCP dan dideploy via commit ini. Berlaku untuk BUY AURA_TREND (mode BALANCED) sejak deploy ini; eksperimen "EMA wajib" dimulai.
 - Evaluasi: setelah >= 10 SELL baru. Matikan (ubah ke `false`/hapus env + redeploy) bila win rate < 40% atau rata-rata bersih < -0,5%/trade. Jangan ubah parameter lain selama evaluasi. Pantau log `[EMA BELUM BULLISH]` (jumlah BUY yang ditahan).
+
+### Session Log 71 -- Uji filter rezim BTC (simulasi 10 pair, 4 jam) (29 Nov 2026)
+- Hook Backtest-saja `allowEntryAt(timestamp)` di `BacktestConfig`/simulator (tidak dipakai live). Filter: BUY hanya bila close bar sebelumnya BTC > EMA(200) 4 jam (~33 hari); EMA(50) juga diuji. Data Binance, 4 jendela x 960 bar, fee 0,63% round trip, 10 pair.
+- Rata-rata net per pair: AURA_QUALITY -14,4%; + rezim EMA50 -12,9%; + rezim EMA200 -3,0% (tanpa ZEC -20,8% -> -9,6%); entry acak -10,4%; acak + rezim EMA200 -3,3%. Pair-jendela untung: 15% -> 32% (QUALITY -> +EMA200). Q+EMA200 > QUALITY di 34/40, tetapi hanya > acak+EMA200 di 18/40; acak+EMA200 > acak di 33/40.
+- Kesimpulan: rezim pasar (jangan beli saat BTC di bawah EMA200) adalah satu-satunya filter yang memperbaiki hasil secara luas (kurangi rugi ~11 poin), tetapi manfaatnya datang dari tidak-trading di pasar turun, bukan dari kualitas sinyal. Rata-rata tetap <= 0. Belum dipasang di live (perlu data BTC per siklus dan uji timeframe 1 jam, karena EMA200 4 jam != EMA200 1 jam).

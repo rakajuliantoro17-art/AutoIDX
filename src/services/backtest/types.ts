@@ -96,6 +96,9 @@ export interface BacktestConfig {
     /** Opsional, default mati: gerbang entry untuk perbandingan Backtest. */
     entryGates?:import("./entryGates").EntryGateConfig;
 
+    /** Opsional (eksperimen): filter rezim pasar eksternal, mis. BTC di atas EMA. false = BUY ditahan. */
+    allowEntryAt?:(timestamp:number)=>boolean;
+
 }
 
 

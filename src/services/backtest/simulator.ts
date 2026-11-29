@@ -295,6 +295,13 @@ export class BacktestSimulator {
 
             }
 
+            if (decision?.action === "BUY" && !hasOpenPosition && !gateBlocked && this.config.allowEntryAt && !this.config.allowEntryAt(candle.timestamp)) {
+
+                gateBlocked = true;
+                this.gateBlocks["REGIME"] = (this.gateBlocks["REGIME"] ?? 0) + 1;
+
+            }
+
             if (decision?.action === "BUY" && !hasOpenPosition && !gateBlocked) {
 
                 const filledPrice = this.executeBuy(candle);
