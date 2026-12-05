@@ -38,7 +38,28 @@ import {
   savePaperPortfolio,
   savePaperPosition,
   logPaperTrade,
+  getOpenPaperPositions,
 } from "@/services/firebase/paperTradingStore";
+
+import {
+  paperFeeRate,
+  paperSlippageRate,
+  paperFillPrice,
+  computePaperRoundTrip,
+  updatePaperStats,
+} from "@/services/trading/paperFees";
+
+/** Nilai beli posisi Paper terbuka di pair LAIN (untuk equity yang benar). */
+async function otherOpenValue(pair: string): Promise<number> {
+  try {
+    const open = await getOpenPaperPositions();
+    return open
+      .filter((p) => p.pair !== pair)
+      .reduce((sum, p) => sum + (p.entryValue || 0), 0);
+  } catch {
+    return 0;
+  }
+}
 
 export interface PaperTradeRequest {
   pair: string;
@@ -98,13 +119,19 @@ class PaperTradingService {
       targetProfitPercent = settings.targetProfitPercent;
     }
 
+    // Harga isi simulasi (slippage) dan fee beli.
+    const fillPrice = paperFillPrice("BUY", request.price, paperSlippageRate());
+    const feeRate = paperFeeRate();
+
     const amount =
       request.amount ??
       tradeAmountIdr /
-        request.price;
+        fillPrice;
 
     const total =
-      amount * request.price;
+      amount * fillPrice;
+
+    const buyFeeIdr = total * feeRate;
 
     await updateBotState({
 
@@ -112,7 +139,7 @@ class PaperTradingService {
 
       inPosition: true,
 
-      entryPrice: request.price,
+      entryPrice: fillPrice,
 
       coinAmount: amount,
 
@@ -126,7 +153,7 @@ class PaperTradingService {
 
       type: "BUY",
 
-      price: request.price,
+      price: fillPrice,
 
       amount,
 
@@ -141,7 +168,7 @@ class PaperTradingService {
     await recordLog(
       "BOT",
       "success",
-      `BUY ${request.pair.toUpperCase()} @ ${request.price.toLocaleString(
+      `BUY ${request.pair.toUpperCase()} @ ${fillPrice.toLocaleString(
         "id-ID"
       )}`
     );
@@ -153,7 +180,9 @@ class PaperTradingService {
         await getPaperPortfolio(BOT_CONFIG.startingBalance);
 
       const newAvailableBalance =
-        portfolio.availableBalance - total;
+        portfolio.availableBalance - total - buyFeeIdr;
+
+      const otherOpen = await otherOpenValue(request.pair);
 
       await savePaperPortfolio({
 
@@ -161,7 +190,7 @@ class PaperTradingService {
 
         availableBalance: newAvailableBalance,
 
-        equityIdr: newAvailableBalance + total,
+        equityIdr: newAvailableBalance + total + otherOpen,
 
         updatedAt: Date.now(),
 
@@ -175,7 +204,7 @@ class PaperTradingService {
 
         inPosition: true,
 
-        entryPrice: request.price,
+        entryPrice: fillPrice,
 
         coinAmount: amount,
 
@@ -184,10 +213,10 @@ class PaperTradingService {
         entryTime,
 
         stopLossPrice:
-          request.price * (1 - stopLossPercent / 100),
+          fillPrice * (1 - stopLossPercent / 100),
 
         takeProfitPrice:
-          request.price * (1 + targetProfitPercent / 100),
+          fillPrice * (1 + targetProfitPercent / 100),
 
         updatedAt: entryTime,
 
@@ -199,7 +228,13 @@ class PaperTradingService {
 
         side: "BUY",
 
-        price: request.price,
+        price: fillPrice,
+
+        marketPrice: request.price,
+
+        feeIdr: buyFeeIdr,
+
+        feeIncluded: true,
 
         quantity: amount,
 
@@ -233,7 +268,7 @@ class PaperTradingService {
 
       side: "BUY",
 
-      price: request.price,
+      price: fillPrice,
 
       amount,
 
@@ -262,12 +297,17 @@ class PaperTradingService {
       );
     }
 
+    const fillPrice = paperFillPrice("SELL", request.price, paperSlippageRate());
+    const feeRate = paperFeeRate();
+
     const amount =
       request.amount ??
       state.coinAmount;
 
     const total =
-      amount * request.price;
+      amount * fillPrice;
+
+    const sellFeeIdr = total * feeRate;
 
     await updateBotState({
 
@@ -289,7 +329,7 @@ class PaperTradingService {
 
       type: "SELL",
 
-      price: request.price,
+      price: fillPrice,
 
       amount,
 
@@ -304,7 +344,7 @@ class PaperTradingService {
     await recordLog(
       "BOT",
       "success",
-      `SELL ${request.pair.toUpperCase()} @ ${request.price.toLocaleString(
+      `SELL ${request.pair.toUpperCase()} @ ${fillPrice.toLocaleString(
         "id-ID"
       )}`
     );
@@ -312,19 +352,18 @@ class PaperTradingService {
     // --- Sinkronisasi ke paperTradingStore (Firestore, dibaca dashboard) ---
     try {
 
-      const pnlIdr =
-        (request.price - state.entryPrice) * amount;
-
-      const pnlPercent =
-        state.entryPrice > 0
-          ? ((request.price - state.entryPrice) / state.entryPrice) * 100
-          : 0;
+      // P&L BERSIH: sudah dikurangi fee beli + fee jual (entryPrice sudah termasuk slippage beli).
+      const rt = computePaperRoundTrip(state.entryPrice, fillPrice, amount, feeRate);
+      const pnlIdr = rt.netPnlIdr;
+      const pnlPercent = rt.netPercent;
 
       const portfolio =
         await getPaperPortfolio(BOT_CONFIG.startingBalance);
 
       const newAvailableBalance =
-        portfolio.availableBalance + total;
+        portfolio.availableBalance + total - sellFeeIdr;
+
+      const otherOpen = await otherOpenValue(request.pair);
 
       await savePaperPortfolio({
 
@@ -332,7 +371,9 @@ class PaperTradingService {
 
         availableBalance: newAvailableBalance,
 
-        equityIdr: newAvailableBalance,
+        equityIdr: newAvailableBalance + otherOpen,
+
+        stats: updatePaperStats(portfolio.stats, rt.netPnlIdr, rt.netPercent, Date.now()),
 
         updatedAt: Date.now(),
 
@@ -368,7 +409,15 @@ class PaperTradingService {
 
         side: "SELL",
 
-        price: request.price,
+        price: fillPrice,
+
+        marketPrice: request.price,
+
+        feeIncluded: true,
+
+        feeIdr: rt.feeIdr,
+
+        grossPnlIdr: rt.grossPnlIdr,
 
         quantity: amount,
 
@@ -406,7 +455,7 @@ class PaperTradingService {
 
       side: "SELL",
 
-      price: request.price,
+      price: fillPrice,
 
       amount,
 

@@ -45,6 +45,14 @@ interface PaperTradingStatus {
   openPositions: PaperPosition[];
   trades: PaperTrade[];
   realizedPnl: number;
+  verdict?: {
+    sells: number;
+    winRate: number | null;
+    avgNetPercent: number | null;
+    status: "BELUM_CUKUP" | "LOLOS" | "BELUM_LOLOS";
+  };
+  statsSince?: number | null;
+  feeModel?: { feePercent: number; slippagePercent: number; minSells: number };
 }
 
 export default function PaperTradingPage() {
@@ -75,6 +83,35 @@ export default function PaperTradingPage() {
     return () => interval();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  const [resetting, setResetting] = useState(false);
+
+  async function resetPaper() {
+    if (!window.confirm("Reset akun Paper ke saldo awal, tutup semua posisi Paper, dan mulai hitungan uji dari nol?")) return;
+    setResetting(true);
+    try {
+      const res = await authedFetch(user, "/api/paper-trading/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error ?? `Reset gagal: ${res.status}`);
+      await loadStatus();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mereset akun Paper");
+    } finally {
+      setResetting(false);
+    }
+  }
+
+  const verdict = status?.verdict;
+  const verdictText =
+    !verdict || verdict.status === "BELUM_CUKUP"
+      ? `Belum cukup data (${verdict?.sells ?? 0}/${status?.feeModel?.minSells ?? 20} SELL)`
+      : verdict.status === "LOLOS"
+        ? "Lolos syarat: rata-rata net > 0 setelah fee"
+        : "Belum lolos: rata-rata net <= 0 setelah fee";
 
   const portfolio = status?.portfolio;
   const pnlPercent = portfolio
@@ -121,6 +158,43 @@ export default function PaperTradingPage() {
             subtext="Pair aktif"
             loading={loading}
           />
+        </div>
+
+        {/* Hasil uji (net setelah fee + slippage) */}
+        <div className="card">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold">Hasil Uji (net setelah fee)</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                Syarat kembali ke live: minimal {status?.feeModel?.minSells ?? 20} SELL dan rata-rata net per trade &gt; 0.
+                Fee {status?.feeModel?.feePercent ?? 0.315}% + slippage {status?.feeModel?.slippagePercent ?? 0.1}% per sisi.
+                {status?.statsSince ? ` Dihitung sejak ${formatFullDateTime(new Date(status.statsSince).toISOString())}.` : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={resetPaper}
+              disabled={resetting}
+              className="text-xs px-3 py-2 rounded-md border border-white/20 hover:bg-white/10 disabled:opacity-50"
+            >
+              {resetting ? "Mereset..." : "Reset Paper"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-4">
+            <StatusCard title="Jumlah SELL" value={loading ? "..." : String(verdict?.sells ?? 0)} subtext={verdictText} loading={loading} />
+            <StatusCard
+              title="Win Rate"
+              value={loading || verdict?.winRate == null ? "-" : `${verdict.winRate.toFixed(1)}%`}
+              subtext="SELL dengan net > 0"
+              loading={loading}
+            />
+            <StatusCard
+              title="Rata-rata Net / Trade"
+              value={loading || verdict?.avgNetPercent == null ? "-" : formatPercent(verdict.avgNetPercent)}
+              subtext="Setelah fee dan slippage"
+              loading={loading}
+            />
+          </div>
         </div>
 
         {/* Open Positions */}

@@ -8,6 +8,7 @@ Version : 0.0.3 Alpha
 import type { NextApiRequest, NextApiResponse } from "next";
 import { adminDb } from "@/services/firebase/admin";
 import { verifyApiAuth } from "@/lib/auth/verifyApiAuth";
+import { paperVerdict, paperFeeRate, paperSlippageRate, PAPER_MIN_SELLS_FOR_VERDICT } from "@/services/trading/paperFees";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
@@ -38,7 +39,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const realizedPnl = trades.reduce((sum: number, t: any) => sum + (t.pnlIdr ?? 0), 0);
 
-    return res.status(200).json({ portfolio, openPositions, trades, realizedPnl });
+    const stats = (portfolio as { stats?: Parameters<typeof paperVerdict>[0] } | null)?.stats ?? null;
+    const verdict = paperVerdict(stats);
+
+    return res.status(200).json({
+      portfolio,
+      openPositions,
+      trades,
+      realizedPnl,
+      verdict,
+      statsSince: stats?.since ?? null,
+      feeModel: {
+        feePercent: paperFeeRate() * 100,
+        slippagePercent: paperSlippageRate() * 100,
+        minSells: PAPER_MIN_SELLS_FOR_VERDICT,
+      },
+    });
   } catch (error) {
     console.error("[PAPER TRADING STATUS ERROR]", error);
     return res.status(500).json({ error: "Failed to load paper trading status" });

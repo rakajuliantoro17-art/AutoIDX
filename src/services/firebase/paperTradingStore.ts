@@ -6,6 +6,7 @@ Version : 0.0.3 Alpha
 ==========================================================
 */
 import { adminDb } from "@/services/firebase/admin";
+import type { PaperStats } from "@/services/trading/paperFees";
 
 export interface PaperPosition {
   pair: string;
@@ -24,6 +25,8 @@ export interface PaperPortfolio {
   availableBalance: number;
   equityIdr: number;
   updatedAt: number;
+  /** Statistik SELL setelah fee+slippage sejak reset terakhir. */
+  stats?: PaperStats;
 }
 
 export interface PaperTradeLog {
