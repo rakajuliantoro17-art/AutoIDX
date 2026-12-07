@@ -1,19 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  paperFeeRate, paperSlippageRate, paperFillPrice, computePaperRoundTrip,
+  paperBuyFeeRate, paperSellFeeRate, paperSlippageRate, paperFillPrice, computePaperRoundTrip,
   updatePaperStats, paperVerdict, emptyPaperStats, PAPER_MIN_SELLS_FOR_VERDICT,
 } from "../src/services/trading/paperFees";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
-test("default fee 0,315% dan slippage 0,1% per sisi; env override valid, nilai tak valid diabaikan", () => {
-  close(paperFeeRate({} as NodeJS.ProcessEnv), 0.00315);
+test("default fee beli 0,20% / jual 0,42% (diukur 7 Des 2026) dan slippage 0,1%; env override valid, nilai tak valid diabaikan", () => {
+  close(paperBuyFeeRate({} as NodeJS.ProcessEnv), 0.002);
+  close(paperSellFeeRate({} as NodeJS.ProcessEnv), 0.0042);
   close(paperSlippageRate({} as NodeJS.ProcessEnv), 0.001);
-  close(paperFeeRate({ PAPER_FEE_PERCENT: "0.2" } as unknown as NodeJS.ProcessEnv), 0.002);
-  close(paperFeeRate({ PAPER_FEE_PERCENT: "abc" } as unknown as NodeJS.ProcessEnv), 0.00315);
-  close(paperFeeRate({ PAPER_FEE_PERCENT: "-1" } as unknown as NodeJS.ProcessEnv), 0.00315);
-  close(paperFeeRate({ PAPER_FEE_PERCENT: "50" } as unknown as NodeJS.ProcessEnv), 0.00315);
+  close(paperBuyFeeRate({ PAPER_BUY_FEE_PERCENT: "0.1" } as unknown as NodeJS.ProcessEnv), 0.001);
+  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "abc" } as unknown as NodeJS.ProcessEnv), 0.0042);
+  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "-1" } as unknown as NodeJS.ProcessEnv), 0.0042);
+  close(paperBuyFeeRate({ PAPER_BUY_FEE_PERCENT: "50" } as unknown as NodeJS.ProcessEnv), 0.002);
 });
 
 test("harga isi: BUY lebih mahal, SELL lebih murah", () => {
@@ -21,18 +22,23 @@ test("harga isi: BUY lebih mahal, SELL lebih murah", () => {
   close(paperFillPrice("SELL", 100, 0.001), 99.9);
 });
 
-test("round trip: harga naik 2,56% hanya untung ~1,93% setelah fee 0,315%/sisi (kasus AVAX di halaman Paper)", () => {
-  const rt = computePaperRoundTrip(173937, 178382, 10000 / 173937, 0.00315);
+test("round trip: harga naik 2,56% hanya untung ~1,94% setelah fee beli 0,20% + jual 0,42% (kasus AVAX di halaman Paper)", () => {
+  const rt = computePaperRoundTrip(173937, 178382, 10000 / 173937, 0.002, 0.0042);
   close(rt.grossPnlIdr, 255.55, 0.5);
-  close(rt.feeIdr, 10000 * (1 + 178382 / 173937) * 0.00315, 0.5);
+  close(rt.feeIdr, 10000 * 0.002 + 10000 * (178382 / 173937) * 0.0042, 0.5);
   assert.ok(rt.netPnlIdr < rt.grossPnlIdr);
-  close(rt.netPercent, 2.556 - 0.6382, 0.01);
+  close(rt.netPercent, 2.556 - 0.2 - 0.4308, 0.01);
 });
 
-test("round trip impas harga = rugi sebesar fee pulang-pergi", () => {
-  const rt = computePaperRoundTrip(100, 100, 1, 0.00315);
-  close(rt.netPnlIdr, -0.63);
-  close(rt.netPercent, -0.63);
+test("round trip impas harga = rugi sebesar fee pulang-pergi (0,62%)", () => {
+  const rt = computePaperRoundTrip(100, 100, 1, 0.002, 0.0042);
+  close(rt.netPnlIdr, -0.62);
+  close(rt.netPercent, -0.62);
+});
+
+test("transaksi nyata 7 Des 2026: DOGE beli Rp9.978 fee Rp20, jual Rp36.818 fee Rp154", () => {
+  close(20 / 9978 * 100, 0.2004, 0.001);
+  close(154 / 36818 * 100, 0.4183, 0.001);
 });
 
 test("stats dan verdict: < 20 SELL = belum cukup; >= 20 dengan rata-rata > 0 lolos; <= 0 belum lolos", () => {

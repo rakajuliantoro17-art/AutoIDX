@@ -42,7 +42,8 @@ import {
 } from "@/services/firebase/paperTradingStore";
 
 import {
-  paperFeeRate,
+  paperBuyFeeRate,
+  paperSellFeeRate,
   paperSlippageRate,
   paperFillPrice,
   computePaperRoundTrip,
@@ -121,7 +122,7 @@ class PaperTradingService {
 
     // Harga isi simulasi (slippage) dan fee beli.
     const fillPrice = paperFillPrice("BUY", request.price, paperSlippageRate());
-    const feeRate = paperFeeRate();
+    const buyFeeRate = paperBuyFeeRate();
 
     const amount =
       request.amount ??
@@ -131,7 +132,7 @@ class PaperTradingService {
     const total =
       amount * fillPrice;
 
-    const buyFeeIdr = total * feeRate;
+    const buyFeeIdr = total * buyFeeRate;
 
     await updateBotState({
 
@@ -298,7 +299,8 @@ class PaperTradingService {
     }
 
     const fillPrice = paperFillPrice("SELL", request.price, paperSlippageRate());
-    const feeRate = paperFeeRate();
+    const buyFeeRate = paperBuyFeeRate();
+    const sellFeeRate = paperSellFeeRate();
 
     const amount =
       request.amount ??
@@ -307,7 +309,7 @@ class PaperTradingService {
     const total =
       amount * fillPrice;
 
-    const sellFeeIdr = total * feeRate;
+    const sellFeeIdr = total * sellFeeRate;
 
     await updateBotState({
 
@@ -353,7 +355,7 @@ class PaperTradingService {
     try {
 
       // P&L BERSIH: sudah dikurangi fee beli + fee jual (entryPrice sudah termasuk slippage beli).
-      const rt = computePaperRoundTrip(state.entryPrice, fillPrice, amount, feeRate);
+      const rt = computePaperRoundTrip(state.entryPrice, fillPrice, amount, buyFeeRate, sellFeeRate);
       const pnlIdr = rt.netPnlIdr;
       const pnlPercent = rt.netPercent;
 

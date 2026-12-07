@@ -2,12 +2,15 @@
  * Biaya simulasi Paper Trading (murni, tanpa I/O).
  *
  * Sebelumnya Paper TIDAK memotong fee/slippage sehingga P&L tampak lebih baik dari
- * kenyataan (Indodax IDR taker ~0,2111% beli + ~0,4211% jual incl. PPh = ~0,63% pulang-pergi).
- * Nilai default bisa diubah lewat env PAPER_FEE_PERCENT / PAPER_SLIPPAGE_PERCENT (persen per sisi).
- * Slippage 0,1% per sisi adalah ASUMSI konservatif, bukan hasil pengukuran.
+ * kenyataan. Fee DIUKUR dari transaksi nyata pemilik (7 Des 2026, order market/instant IDR):
+ *   beli  DOGE Rp9.978 -> biaya Rp20  = 0,20%
+ *   jual  DOGE Rp36.818 -> biaya Rp154 = 0,418% (termasuk pajak jual; dibulatkan 0,42%)
+ * Pulang-pergi ~0,62%. Bisa diubah lewat env PAPER_BUY_FEE_PERCENT / PAPER_SELL_FEE_PERCENT /
+ * PAPER_SLIPPAGE_PERCENT (persen per sisi). Slippage 0,1% per sisi adalah ASUMSI, bukan pengukuran.
  */
 
-export const DEFAULT_PAPER_FEE_PERCENT = 0.315;
+export const DEFAULT_PAPER_BUY_FEE_PERCENT = 0.2;
+export const DEFAULT_PAPER_SELL_FEE_PERCENT = 0.42;
 export const DEFAULT_PAPER_SLIPPAGE_PERCENT = 0.1;
 /** Jumlah SELL minimum sebelum hasil Paper dianggap cukup untuk menilai strategi. */
 export const PAPER_MIN_SELLS_FOR_VERDICT = 20;
@@ -18,8 +21,12 @@ function percentFromEnv(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n >= 0 && n <= 5 ? n : fallback;
 }
 
-export function paperFeeRate(env: NodeJS.ProcessEnv = process.env): number {
-  return percentFromEnv(env.PAPER_FEE_PERCENT, DEFAULT_PAPER_FEE_PERCENT) / 100;
+export function paperBuyFeeRate(env: NodeJS.ProcessEnv = process.env): number {
+  return percentFromEnv(env.PAPER_BUY_FEE_PERCENT, DEFAULT_PAPER_BUY_FEE_PERCENT) / 100;
+}
+
+export function paperSellFeeRate(env: NodeJS.ProcessEnv = process.env): number {
+  return percentFromEnv(env.PAPER_SELL_FEE_PERCENT, DEFAULT_PAPER_SELL_FEE_PERCENT) / 100;
 }
 
 export function paperSlippageRate(env: NodeJS.ProcessEnv = process.env): number {
@@ -43,11 +50,12 @@ export function computePaperRoundTrip(
   entryPrice: number,
   exitPrice: number,
   amount: number,
-  feeRate: number
+  buyFeeRate: number,
+  sellFeeRate: number
 ): PaperRoundTrip {
   const entryValue = entryPrice * amount;
   const grossPnlIdr = (exitPrice - entryPrice) * amount;
-  const feeIdr = (entryPrice + exitPrice) * amount * feeRate;
+  const feeIdr = entryPrice * amount * buyFeeRate + exitPrice * amount * sellFeeRate;
   const netPnlIdr = grossPnlIdr - feeIdr;
   return {
     grossPnlIdr,

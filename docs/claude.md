@@ -1426,3 +1426,8 @@ Mencakup Phase 44, 45, 47, 49 (Phase 50 menunggu hasil soak/canary).
 - `/api/paper-trading/status` mengembalikan `verdict`, `statsSince`, `feeModel`; `/api/paper-trading/reset` (POST {confirm:true}) mereset saldo/posisi/statistik, ditolak 409 saat mode LIVE; riwayat log lama tidak dihapus. Halaman Paper: kartu "Hasil Uji (net setelah fee)" + tombol Reset Paper.
 - Tes: `tests/paperFees.test.ts` (243 tes lulus), typecheck bersih. Trade Paper lama tanpa `feeIncluded` tidak ikut statistik uji.
 - Setelah deploy: ubah mode ke Paper, tekan Reset Paper sekali, lalu biarkan sampai >= 20 SELL. Live tetap ditahan sampai akhir 2026 (keputusan pemilik 4 Des).
+
+### Session Log 75 -- Fee nyata Indodax diukur dari transaksi pemilik (7 Des 2026)
+- Tes manual pemilik (market/instant, DOGE, pasar IDR): BUY Rp10.000 -> koin senilai Rp9.978 @904, biaya admin Rp20 = 0,20%. SELL 40,77323007 DOGE @903 (Rp36.818) -> biaya Rp154 = 0,418% (diterima Rp36.664). Pulang-pergi ~0,62%, jadi asumsi 0,63% di simulasi terkonfirmasi (selisih 0,01 poin); sisi jual ~2x sisi beli (diduga pajak jual 0,21%, belum diverifikasi dari rincian Indodax).
+- Estimasi round trip 11,0376 DOGE: beli Rp9.998 (incl. fee), jual Rp9.967 - fee ~Rp42 = ~Rp9.925, rugi ~Rp73 (~0,73%) dalam 8 menit walau harga hanya turun Rp1 (0,11%) -> biaya tetap yang menentukan.
+- Paper: fee asimetris sesuai pengukuran (beli 0,20% / jual 0,42%; env `PAPER_BUY_FEE_PERCENT`/`PAPER_SELL_FEE_PERCENT`), menggantikan 0,315%/sisi. Backtest tetap 0,3%/sisi (round trip 0,6%, cukup dekat). Kesimpulan: kerugian canary lebih besar dari simulasi bukan karena fee, kemungkinan spread/slippage -> pencatatan spread saat order jadi langkah berikut. Limit/maker tidak mengubah pajak jual. Tes 244 lulus.

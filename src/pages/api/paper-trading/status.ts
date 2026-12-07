@@ -8,7 +8,7 @@ Version : 0.0.3 Alpha
 import type { NextApiRequest, NextApiResponse } from "next";
 import { adminDb } from "@/services/firebase/admin";
 import { verifyApiAuth } from "@/lib/auth/verifyApiAuth";
-import { paperVerdict, paperFeeRate, paperSlippageRate, PAPER_MIN_SELLS_FOR_VERDICT } from "@/services/trading/paperFees";
+import { paperVerdict, paperBuyFeeRate, paperSellFeeRate, paperSlippageRate, PAPER_MIN_SELLS_FOR_VERDICT } from "@/services/trading/paperFees";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
@@ -50,7 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       verdict,
       statsSince: stats?.since ?? null,
       feeModel: {
-        feePercent: paperFeeRate() * 100,
+        buyFeePercent: paperBuyFeeRate() * 100,
+        sellFeePercent: paperSellFeeRate() * 100,
         slippagePercent: paperSlippageRate() * 100,
         minSells: PAPER_MIN_SELLS_FOR_VERDICT,
       },

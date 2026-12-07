@@ -52,7 +52,7 @@ interface PaperTradingStatus {
     status: "BELUM_CUKUP" | "LOLOS" | "BELUM_LOLOS";
   };
   statsSince?: number | null;
-  feeModel?: { feePercent: number; slippagePercent: number; minSells: number };
+  feeModel?: { buyFeePercent: number; sellFeePercent: number; slippagePercent: number; minSells: number };
 }
 
 export default function PaperTradingPage() {
@@ -167,7 +167,7 @@ export default function PaperTradingPage() {
               <h2 className="text-xl font-semibold">Hasil Uji (net setelah fee)</h2>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
                 Syarat kembali ke live: minimal {status?.feeModel?.minSells ?? 20} SELL dan rata-rata net per trade &gt; 0.
-                Fee {status?.feeModel?.feePercent ?? 0.315}% + slippage {status?.feeModel?.slippagePercent ?? 0.1}% per sisi.
+                Fee beli {status?.feeModel?.buyFeePercent ?? 0.2}% / jual {status?.feeModel?.sellFeePercent ?? 0.42}% + slippage {status?.feeModel?.slippagePercent ?? 0.1}% per sisi.
                 {status?.statsSince ? ` Dihitung sejak ${formatFullDateTime(new Date(status.statsSince).toISOString())}.` : ""}
               </p>
             </div>
