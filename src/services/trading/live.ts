@@ -21,6 +21,7 @@ fatal seperti recordCanarySafe -- lihat auditSafe().
 ==========================================================
 */
 
+import { fetchBestBidAsk, buildSpreadSnapshot } from "@/services/trading/spreadSnapshot";
 import { estimateRealizedPnlIdr } from "@/services/trading/pnlEstimate";
 import { PhaseTimer, SLOW_ORDER_LOG_MS } from "./phaseTimer";
 import { resolveCanaryPositionLimit } from "./canaryLimit";
@@ -555,6 +556,9 @@ class LiveTradingService {
       });
 
       // --- Tempatkan order asli ---
+      // Observasi spread: dimulai bersamaan dengan order (tidak menambah latensi, tidak pernah melempar).
+      const quotePromise = fetchBestBidAsk(request.pair);
+
       const result = await client.trade({
         pair: request.pair,
         type: "buy",
@@ -646,6 +650,8 @@ class LiveTradingService {
           ? spentIdr / receivedCoin
           : request.price;
 
+      const buySpread = buildSpreadSnapshot(await quotePromise, "BUY", actualPrice);
+
       await recordTrade({
 
         pair: request.pair,
@@ -657,6 +663,8 @@ class LiveTradingService {
         amount: receivedCoin,
 
         totalIdr: spentIdr,
+
+        ...(buySpread ? { spread: { ...buySpread } } : {}),
 
         fee: Number((result.data as any).fee ?? 0),
 
@@ -885,6 +893,8 @@ class LiveTradingService {
         metadata: { pair: request.pair, amount: request.amount },
       });
 
+      const quotePromise = fetchBestBidAsk(request.pair);
+
       const result = await client.trade({
         pair: request.pair,
         type: "sell",
@@ -982,6 +992,8 @@ class LiveTradingService {
           ? receivedIdr / request.amount
           : request.price;
 
+      const sellSpread = buildSpreadSnapshot(await quotePromise, "SELL", actualPrice);
+
       await recordTrade({
 
         pair: request.pair,
@@ -993,6 +1005,8 @@ class LiveTradingService {
         amount: request.amount,
 
         totalIdr: total,
+
+        ...(sellSpread ? { spread: { ...sellSpread } } : {}),
 
         fee: Number(data.fee ?? 0),
 

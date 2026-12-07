@@ -55,6 +55,22 @@ interface PaperTradingStatus {
   feeModel?: { buyFeePercent: number; sellFeePercent: number; slippagePercent: number; minSells: number };
 }
 
+interface SpreadGroup {
+  n: number;
+  avgSpreadPercent: number;
+  avgBuyFillVsMidPercent: number | null;
+  avgSellFillVsMidPercent: number | null;
+}
+
+interface SpreadSummary {
+  scanned: number;
+  withSpread: number;
+  live: { overall: SpreadGroup; perPair: Record<string, SpreadGroup> };
+  paper: { overall: SpreadGroup; perPair: Record<string, SpreadGroup> };
+}
+
+const pct = (v: number | null | undefined) => (v == null ? "-" : `${v.toFixed(2)}%`);
+
 export default function PaperTradingPage() {
   const { user } = useAuth();
   const [status, setStatus] = useState<PaperTradingStatus | null>(null);
@@ -102,6 +118,22 @@ export default function PaperTradingPage() {
       setError(err instanceof Error ? err.message : "Gagal mereset akun Paper");
     } finally {
       setResetting(false);
+    }
+  }
+
+  const [spread, setSpread] = useState<SpreadSummary | null>(null);
+  const [spreadLoading, setSpreadLoading] = useState(false);
+
+  async function loadSpread() {
+    setSpreadLoading(true);
+    try {
+      const res = await authedFetch(user, "/api/analytics/spread?limit=200");
+      if (!res.ok) throw new Error(`Spread API failed: ${res.status}`);
+      setSpread(await res.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memuat ringkasan spread");
+    } finally {
+      setSpreadLoading(false);
     }
   }
 
@@ -195,6 +227,52 @@ export default function PaperTradingPage() {
               loading={loading}
             />
           </div>
+        </div>
+
+        {/* Ringkasan spread saat order (observasi) */}
+        <div className="card">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold">Spread saat Order</h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-1">
+                Dicatat otomatis di setiap order baru (live dan Paper). &quot;Biaya vs mid&quot; positif = harga isi lebih buruk dari harga tengah.
+                Untuk BUY/SELL live angka ini belum dikurangi fee, jadi bandingkan dengan fee 0,21%/0,42%.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadSpread}
+              disabled={spreadLoading}
+              className="text-xs px-3 py-2 rounded-md border border-white/20 hover:bg-white/10 disabled:opacity-50"
+            >
+              {spreadLoading ? "Memuat..." : "Muat ringkasan"}
+            </button>
+          </div>
+          {spread && (
+            <div className="mt-4 space-y-4 text-sm">
+              <p className="text-[var(--text-muted)] text-xs">
+                {spread.withSpread} dari {spread.scanned} order terakhir punya data spread.
+              </p>
+              {(["live", "paper"] as const).map((m) => {
+                const g = spread[m];
+                return (
+                  <div key={m}>
+                    <p className="font-medium">
+                      {m === "live" ? "Live" : "Paper"}: {g.overall.n} order, spread rata-rata {pct(g.overall.avgSpreadPercent)}, biaya vs mid BUY {pct(g.overall.avgBuyFillVsMidPercent)} / SELL {pct(g.overall.avgSellFillVsMidPercent)}
+                    </p>
+                    {Object.entries(g.perPair)
+                      .sort((a, b) => b[1].avgSpreadPercent - a[1].avgSpreadPercent)
+                      .slice(0, 8)
+                      .map(([pair, v]) => (
+                        <p key={pair} className="text-xs text-[var(--text-secondary)] ml-3">
+                          {pair.toUpperCase()}: {v.n} order, spread {pct(v.avgSpreadPercent)}
+                        </p>
+                      ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Open Positions */}

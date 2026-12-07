@@ -41,6 +41,8 @@ import {
   getOpenPaperPositions,
 } from "@/services/firebase/paperTradingStore";
 
+import { fetchBestBidAsk, buildSpreadSnapshot } from "@/services/trading/spreadSnapshot";
+
 import {
   paperBuyFeeRate,
   paperSellFeeRate,
@@ -148,11 +150,16 @@ class PaperTradingService {
 
     });
 
+    // Observasi: bandingkan harga pasar yang dipakai Paper dengan best bid/ask nyata.
+    const buySpread = buildSpreadSnapshot(await fetchBestBidAsk(request.pair), "BUY", request.price);
+
     await recordTrade({
 
       pair: request.pair,
 
       type: "BUY",
+
+      ...(buySpread ? { spread: { ...buySpread } } : {}),
 
       price: fillPrice,
 
@@ -325,11 +332,15 @@ class PaperTradingService {
 
     });
 
+    const sellSpread = buildSpreadSnapshot(await fetchBestBidAsk(request.pair), "SELL", request.price);
+
     await recordTrade({
 
       pair: request.pair,
 
       type: "SELL",
+
+      ...(sellSpread ? { spread: { ...sellSpread } } : {}),
 
       price: fillPrice,
 

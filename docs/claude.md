@@ -1435,3 +1435,10 @@ Mencakup Phase 44, 45, 47, 49 (Phase 50 menunggu hasil soak/canary).
 ### Session Log 76 -- Fee resmi Indodax dikonfirmasi (7 Des 2026)
 - Halaman Biaya Trading Indodax (IDR Market PRO) dari pemilik: BELI maker 0,1111% / taker 0,2111% (service 0,1%/0,2%, pajak 0%, biaya bursa 0,0111%); JUAL maker 0,3211% / taker 0,4211% (service 0,1%/0,2%, pajak 0,21%, biaya bursa 0,0111%). Pulang-pergi taker 0,6322%, maker 0,4322% (hemat maksimal 0,2 poin; pajak jual 0,21% tetap).
 - Paper dipasang ke angka taker resmi: beli 0,2111%, jual 0,4211% (menggantikan 0,20/0,42 hasil ukur; selisih beli Rp20 vs Rp21 kemungkinan pembulatan). Tes lulus.
+
+### Session Log 77 -- Pencatatan spread saat order (7 Des 2026)
+- Tujuan: mengukur berapa yang hilang ke spread/slippage pada order market (rata-rata kerugian canary ~ -0,8%/trade lebih buruk dari simulasi sementara fee sudah terkonfirmasi ~0,63% pulang-pergi) dan memutuskan pair mana yang terlalu mahal / apakah limit order (maker) layak dibangun. HANYA observasi: tidak mengubah keputusan, urutan, atau parameter order.
+- `services/trading/spreadSnapshot.ts` (murni + fetch publik): `fetchBestBidAsk(pair)` ke `indodax.com/api/{pair}/depth` (timeout 1,5 dtk, TIDAK pernah melempar), `buildSpreadSnapshot` (bestBid/bestAsk/mid, spread%, biaya vs mid%), `summarizeSpreads`. Di `live.ts` kuotasi diambil bersamaan dengan `client.trade` (tanpa menambah latensi), disimpan di `trades.spread`; di `paper.ts` dibandingkan dengan harga pasar yang dipakai Paper.
+- Catatan interpretasi: fillPrice live = harga efektif dari respons order (BUY: spend/receive; SELL: receive_idr/jumlah, yang mungkin sudah NET fee), jadi "biaya vs mid" live belum dibersihkan dari fee 0,21%/0,42%; raw response sudah ada di log SYSTEM untuk verifikasi.
+- `/api/analytics/spread` (login, baca maks 500 dokumen, dipanggil on-demand) + kartu "Spread saat Order" di halaman Paper. Tes baru `tests/spreadSnapshot.test.ts` (249 tes lulus).
+- Langkah berikut setelah >= 20 order berspread tercatat: tentukan pair terlalu mahal (spread > ~0,5%), bandingkan biaya vs mid terhadap asumsi slippage Paper 0,1%/sisi, lalu putuskan limit SELL take-profit.
