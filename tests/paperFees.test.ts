@@ -7,14 +7,14 @@ import {
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
-test("default fee beli 0,20% / jual 0,42% (diukur 7 Des 2026) dan slippage 0,1%; env override valid, nilai tak valid diabaikan", () => {
-  close(paperBuyFeeRate({} as NodeJS.ProcessEnv), 0.002);
-  close(paperSellFeeRate({} as NodeJS.ProcessEnv), 0.0042);
+test("default fee beli 0,2111% / jual 0,4211% (resmi Indodax, taker) dan slippage 0,1%; env override valid, nilai tak valid diabaikan", () => {
+  close(paperBuyFeeRate({} as NodeJS.ProcessEnv), 0.002111);
+  close(paperSellFeeRate({} as NodeJS.ProcessEnv), 0.004211);
   close(paperSlippageRate({} as NodeJS.ProcessEnv), 0.001);
   close(paperBuyFeeRate({ PAPER_BUY_FEE_PERCENT: "0.1" } as unknown as NodeJS.ProcessEnv), 0.001);
-  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "abc" } as unknown as NodeJS.ProcessEnv), 0.0042);
-  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "-1" } as unknown as NodeJS.ProcessEnv), 0.0042);
-  close(paperBuyFeeRate({ PAPER_BUY_FEE_PERCENT: "50" } as unknown as NodeJS.ProcessEnv), 0.002);
+  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "abc" } as unknown as NodeJS.ProcessEnv), 0.004211);
+  close(paperSellFeeRate({ PAPER_SELL_FEE_PERCENT: "-1" } as unknown as NodeJS.ProcessEnv), 0.004211);
+  close(paperBuyFeeRate({ PAPER_BUY_FEE_PERCENT: "50" } as unknown as NodeJS.ProcessEnv), 0.002111);
 });
 
 test("harga isi: BUY lebih mahal, SELL lebih murah", () => {

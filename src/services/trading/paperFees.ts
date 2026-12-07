@@ -2,15 +2,16 @@
  * Biaya simulasi Paper Trading (murni, tanpa I/O).
  *
  * Sebelumnya Paper TIDAK memotong fee/slippage sehingga P&L tampak lebih baik dari
- * kenyataan. Fee DIUKUR dari transaksi nyata pemilik (7 Des 2026, order market/instant IDR):
- *   beli  DOGE Rp9.978 -> biaya Rp20  = 0,20%
- *   jual  DOGE Rp36.818 -> biaya Rp154 = 0,418% (termasuk pajak jual; dibulatkan 0,42%)
- * Pulang-pergi ~0,62%. Bisa diubah lewat env PAPER_BUY_FEE_PERCENT / PAPER_SELL_FEE_PERCENT /
+ * kenyataan. Fee resmi Indodax (halaman Biaya Trading, IDR Market PRO, dikirim pemilik 7 Des 2026), taker:
+ *   beli  0,2111% (service 0,2% + biaya bursa 0,0111%, pajak 0%)
+ *   jual  0,4211% (service 0,2% + pajak 0,21% + biaya bursa 0,0111%)
+ * Maker: beli 0,1111%, jual 0,3211%. Transaksi nyata DOGE cocok (beli Rp20 ~0,20%, jual Rp154 ~0,418%).
+ * Pulang-pergi taker ~0,632%. Bisa diubah lewat env PAPER_BUY_FEE_PERCENT / PAPER_SELL_FEE_PERCENT /
  * PAPER_SLIPPAGE_PERCENT (persen per sisi). Slippage 0,1% per sisi adalah ASUMSI, bukan pengukuran.
  */
 
-export const DEFAULT_PAPER_BUY_FEE_PERCENT = 0.2;
-export const DEFAULT_PAPER_SELL_FEE_PERCENT = 0.42;
+export const DEFAULT_PAPER_BUY_FEE_PERCENT = 0.2111;
+export const DEFAULT_PAPER_SELL_FEE_PERCENT = 0.4211;
 export const DEFAULT_PAPER_SLIPPAGE_PERCENT = 0.1;
 /** Jumlah SELL minimum sebelum hasil Paper dianggap cukup untuk menilai strategi. */
 export const PAPER_MIN_SELLS_FOR_VERDICT = 20;
