@@ -55,6 +55,25 @@ export function isoWeekKey(ms: number): string {
   return `${t.getUTCFullYear()}W${String(week).padStart(2, "0")}`;
 }
 
+/** Syarat bukti sebelum Agen boleh mengusulkan menaikkan Max Open Positions. */
+export const MIN_SELLS_FOR_RAISE = 20;
+
+/**
+ * Ekspektasi positif: >= MIN_SELLS_FOR_RAISE SELL (30 hari, dengan pnlPercent di ctx) dan rata-rata
+ * PnL bersih (setelah biaya bolak-balik) > 0. MURNI pengukuran.
+ */
+export function expectancyEvidence(
+  trades: OpsInput["trades"],
+  nowMs: number
+): { n: number; avgNet: number | null; positive: boolean } {
+  const net = trades
+    .filter((t) => t.type === "SELL" && t.ts >= nowMs - PERIOD_MS && typeof t.ctx?.pnlPercent === "number")
+    .map((t) => (t.ctx!.pnlPercent as number) - ROUND_TRIP_COST_PCT);
+  if (net.length === 0) return { n: 0, avgNet: null, positive: false };
+  const avgNet = net.reduce((a, b) => a + b, 0) / net.length;
+  return { n: net.length, avgNet, positive: net.length >= MIN_SELLS_FOR_RAISE && avgNet > 0 };
+}
+
 /**
  * Ringkasan jalur exit (STOP_LOSS / TAKE_PROFIT / SIGNAL) dan strategi entry dari SELL yang
  * punya konteks (`ctx`). MURNI pengukuran: tidak mengubah keputusan trading. PnL bersih =
@@ -166,7 +185,17 @@ export function analyzeOps(input: OpsInput): OpsAnalysis {
       detail: "Jumlah error tinggi. Periksa Activity Logs dan Vercel runtime logs sebelum menambah risiko.",
     });
   }
-  if (blocked >= 5 && input.settings.maxOpenPositions < 3) {
+  const evidence = expectancyEvidence(input.trades, input.nowMs);
+  if (blocked >= 5 && input.settings.maxOpenPositions < 3 && !evidence.positive) {
+    recs.push({
+      role: "MANAJER",
+      key: "keep_max_positions",
+      kind: "note",
+      title: "Jangan naikkan Max Open Positions dulu",
+      detail: `BUY diblokir batas posisi ${blocked} kali, tetapi ekspektasi belum terbukti positif (${evidence.n} SELL 30 hari${evidence.avgNet === null ? "" : `, rata-rata bersih ${evidence.avgNet.toFixed(2)}%`}; syarat minimal ${MIN_SELLS_FOR_RAISE} SELL dan rata-rata bersih > 0). Menambah posisi bersamaan hanya melipatgandakan rugi.`,
+    });
+  }
+  if (blocked >= 5 && input.settings.maxOpenPositions < 3 && evidence.positive) {
     const next = input.settings.maxOpenPositions + 1;
     recs.push({
       role: "MANAJER",
