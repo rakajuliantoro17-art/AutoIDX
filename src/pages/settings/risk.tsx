@@ -39,13 +39,14 @@ import DashboardLayout from "@/layouts/DashboardLayout";
 // Selaras dengan MIN_TRADE_AMOUNT_IDR di
 // services/trading/effectiveConfig.ts -- kalau diubah di sana, ubah
 // juga di sini.
-// FASE CANARY: rentang Rp10.000-15.000. Rp10.000 tidak bisa dijual di
-// level stop-loss (min order Indodax Rp10.000 + fee), jadi Rp15.000
-// dipakai. Selaras dengan env BOT_MAX_TRADE_AMOUNT (=15000). Setelah BUY live terbukti
-// jalan beberapa siklus, lebarkan TRADE_AMOUNT_MAX ke 500_000 di sini
-// DAN BOT_MAX_TRADE_AMOUNT di config/bot.ts (env var atau default).
+// Rentang slider Rp10.000-500.000 (permintaan pemilik, 8 Des 2026). Slider HANYA
+// pengatur nilai tersimpan; nominal yang benar-benar dipakai bot tetap dipotong
+// oleh pengaman server: env BOT_MAX_TRADE_AMOUNT (BOT_CONFIG.maxTradeAmount) dan,
+// untuk live, BOT_CANARY_MAX_TRADE_AMOUNT. Halaman ini menampilkan batas aktif itu
+// (lihat `activeCap` di bawah) supaya tidak menyesatkan. Rp10.000 tidak bisa dijual
+// di level stop-loss (min order Indodax Rp10.000 + fee), jadi pakai >= Rp15.000.
 const TRADE_AMOUNT_MIN: number = 10_000;
-const TRADE_AMOUNT_MAX: number = 15_000;
+const TRADE_AMOUNT_MAX: number = 500_000;
 const TRADE_AMOUNT_STEP = 5_000;
 
 // Selaras dengan MIN/MAX di services/trading/effectiveConfig.ts --
@@ -93,6 +94,24 @@ export default function RiskSettings() {
   const [savingField, setSavingField] = useState<FieldKey | null>(null);
   const [savedField, setSavedField] = useState<FieldKey | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Batas nominal yang benar-benar berlaku di server (env), dan nilai efektif yang dipakai bot.
+  const [activeCap, setActiveCap] = useState<number | null>(null);
+  const [effectiveAmount, setEffectiveAmount] = useState<number | null>(null);
+
+  useEffect(() => {
+    async function loadCap() {
+      try {
+        const res = await authedFetch(user, "/api/settings/config");
+        if (!res.ok) return;
+        const json = await res.json();
+        if (typeof json.maxTradeAmount === "number") setActiveCap(json.maxTradeAmount);
+        if (typeof json.effective?.tradeAmountIdr === "number") setEffectiveAmount(json.effective.tradeAmountIdr);
+      } catch {
+        // informasi tambahan saja; abaikan bila gagal
+      }
+    }
+    if (user) loadCap();
+  }, [user, settings]);
 
   useEffect(() => {
     async function load() {
@@ -202,6 +221,22 @@ export default function RiskSettings() {
                 <span>{formatIDR(TRADE_AMOUNT_MIN)}</span>
                 <span>{formatIDR(TRADE_AMOUNT_MAX)}</span>
               </div>
+
+              {activeCap !== null && (
+                tradeAmount > activeCap ? (
+                  <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-md px-3 py-2 mt-2">
+                    Pengaman server membatasi nominal ke {formatIDR(activeCap)} (env BOT_MAX_TRADE_AMOUNT;
+                    untuk live juga BOT_CANARY_MAX_TRADE_AMOUNT). Nilai slider {formatIDR(tradeAmount)} akan
+                    dipotong{effectiveAmount !== null ? `; nominal efektif saat ini ${formatIDR(effectiveAmount)}` : ""}.
+                    Menaikkan batas nyata perlu mengubah env di Vercel.
+                  </p>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] mt-2">
+                    Batas pengaman server saat ini {formatIDR(activeCap)}
+                    {effectiveAmount !== null ? `; nominal efektif ${formatIDR(effectiveAmount)}` : ""}.
+                  </p>
+                )
+              )}
             </>
           )}
 
