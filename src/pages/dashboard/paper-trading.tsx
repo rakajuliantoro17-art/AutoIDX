@@ -199,7 +199,7 @@ export default function PaperTradingPage() {
               <h2 className="text-xl font-semibold">Hasil Uji (net setelah fee)</h2>
               <p className="text-xs text-[var(--text-secondary)] mt-1">
                 Syarat kembali ke live: minimal {status?.feeModel?.minSells ?? 20} SELL dan rata-rata net per trade &gt; 0.
-                Fee beli {status?.feeModel?.buyFeePercent ?? 0.2111}% / jual {status?.feeModel?.sellFeePercent ?? 0.4211}% + slippage {status?.feeModel?.slippagePercent ?? 0.1}% per sisi.
+                Fee beli {Number((status?.feeModel?.buyFeePercent ?? 0.2111).toFixed(4))}% / jual {Number((status?.feeModel?.sellFeePercent ?? 0.4211).toFixed(4))}% + slippage {Number((status?.feeModel?.slippagePercent ?? 0.1).toFixed(4))}% per sisi.
                 {status?.statsSince ? ` Dihitung sejak ${formatFullDateTime(new Date(status.statsSince).toISOString())}.` : ""}
               </p>
             </div>

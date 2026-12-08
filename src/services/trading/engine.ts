@@ -1394,7 +1394,10 @@ export class TradingEngine {
 
           // Guard sellability (live): posisi harus tetap >= minimum order
           // Indodax pada level stop-loss, kalau tidak SL tidak bisa jalan.
-          if (modeLabel === "live") {
+          // Batas lebar SL saat entry berlaku di LIVE dan PAPER (Paper harus menguji konfigurasi
+          // yang sama dengan live; sebelumnya filter ini hanya live sehingga Paper membeli pair
+          // dengan SL sampai 8% dan hasilnya tidak mewakili canary).
+          {
             // SL aktual berbasis ATR (0.5-8%), bisa lebih lebar dari slider.
             const atrStopPercent = RiskManager.calculateAtrStopLevels(
               input.price,
@@ -1424,10 +1427,13 @@ export class TradingEngine {
                 timestamp: new Date().toISOString(),
               };
             }
-            const sellable = checkSellableAtStop(
-              tradeAmountIdr,
-              Math.max(effectiveConfig.stopLossPercent, atrStopPercent)
-            );
+            // Min order Indodax hanya relevan untuk order sungguhan (live).
+            const sellable = modeLabel === "live"
+              ? checkSellableAtStop(
+                  tradeAmountIdr,
+                  Math.max(effectiveConfig.stopLossPercent, atrStopPercent)
+                )
+              : { ok: true as const, valueAtStopIdr: 0, requiredIdr: 0, minTradeAmountIdr: 0 };
             if (!sellable.ok) {
               await recordLog(
                 "RISK",
