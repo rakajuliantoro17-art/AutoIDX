@@ -9,6 +9,7 @@ Dipisah dari I/O agar bisa diuji dan hasilnya selalu bisa dijelaskan.
 */
 
 import { WATCHLIST_TARGET } from "./types";
+import { analyzeOffice } from "./office";
 import type { OpsAnalysis, OpsInput, RecommendationDraft, SectionReport } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -401,6 +402,9 @@ export function analyzeOps(input: OpsInput): OpsAnalysis {
   }
   if (ctoRec) recs.push(ctoRec);
 
+  const office = analyzeOffice(input);
+  recs.push(...office.recommendations);
+
   const sections: SectionReport[] = [
     { role: "HRD", title: "HRD -- kinerja tim AI", lines: hrd },
     { role: "MANAJER", title: "Manajer -- kesehatan operasional", lines: mgr },
@@ -408,6 +412,7 @@ export function analyzeOps(input: OpsInput): OpsAnalysis {
     { role: "PAIR", title: "Analis Pair -- peluang", lines: pair },
     { role: "CFO", title: "CFO -- keuangan & risiko", lines: cfo },
     { role: "CTO", title: "CTO -- infrastruktur", lines: cto },
+    ...office.sections,
   ];
 
   return {

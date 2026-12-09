@@ -9,7 +9,18 @@ mengubah setting, mode, atau order sendiri; semua usulan berstatus
 ==========================================================
 */
 
-export type AgentRole = "HRD" | "MANAJER" | "TRADER" | "PAIR" | "CFO" | "CTO";
+export type AgentRole =
+  | "HRD"
+  | "MANAJER"
+  | "TRADER"
+  | "PAIR"
+  | "CFO"
+  | "CTO"
+  // Kantor AI (peran tambahan; lihat office.ts)
+  | "RISIKO"
+  | "AUDITOR"
+  | "BIAYA"
+  | "PENELITI";
 
 export type RecommendationKind = "setting" | "priority_pairs" | "watchlist_add" | "note";
 
@@ -62,6 +73,8 @@ export interface OpsInput {
     ts: number;
     /** Konteks exit (hanya SELL): alasan, PnL% kotor, lama ditahan, strategi/ADX saat entry. */
     ctx?: { exitReason?: string; pnlPercent?: number; heldMinutes?: number; entryStrategy?: string; entryAdx?: number };
+    /** Snapshot spread saat order (bila tercatat). */
+    spread?: { spreadPercent: number; fillVsMidPercent?: number; side?: string };
   }[];
   positions: {
     pair: string;
@@ -114,6 +127,24 @@ export interface OpsInput {
     /** Total baca Firestore pada siklus scan terakhir; null bila belum tercatat. */
     lastScanReads: number | null;
   };
+  /** Data Kantor AI (Risiko, Auditor, Biaya, Peneliti). Opsional. */
+  office?: OfficeInput;
+}
+
+export interface OfficeInput {
+  botMode: string;
+  emergencyStop: boolean;
+  /** Batas Max Open dari env/RISK_CONFIG; null bila tidak diketahui. */
+  envMaxOpen: number | null;
+  maxTradeAmountIdr: number | null;
+  paper: {
+    stats: { since: number; sells: number; wins: number; sumNetPercent: number; sumNetIdr: number } | null;
+    availableBalance: number;
+    equityIdr: number;
+    openPositions: { pair: string; entryTime: number; entryValue: number }[];
+  } | null;
+  /** Spread per order dari koleksi trades (tanpa pembacaan tambahan). */
+  spreads: { pair: string; spreadPercent: number; fillVsMidPercent?: number; side?: string }[];
 }
 
 export interface OpsAnalysis {

@@ -3,7 +3,8 @@
 AURA Trade OS
 Agen Operasional
 ==========================================================
-Laporan harian 6 peran (HRD, Manajer, Trader, Analis Pair, CFO, CTO) dan usulan
+Laporan harian 10 peran (HRD, Manajer, Trader, Analis Pair, CFO, CTO, Risiko & Kepatuhan,
+Auditor, Biaya & Likuiditas, Peneliti Strategi) dan usulan
 yang menunggu persetujuan. Agen tidak mengubah apa pun sendiri; hanya
 pemilik yang melihat tombol Setujui/Tolak.
 ==========================================================

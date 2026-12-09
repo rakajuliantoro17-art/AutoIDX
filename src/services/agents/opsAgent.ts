@@ -56,8 +56,65 @@ function summarizeCtx(raw: unknown): OpsInput["trades"][number]["ctx"] {
   };
 }
 
+function summarizeSpread(raw: unknown): OpsInput["trades"][number]["spread"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const s = raw as Record<string, unknown>;
+  if (typeof s.spreadPercent !== "number" || !Number.isFinite(s.spreadPercent)) return undefined;
+  return {
+    spreadPercent: s.spreadPercent,
+    fillVsMidPercent: typeof s.fillVsMidPercent === "number" && Number.isFinite(s.fillVsMidPercent) ? s.fillVsMidPercent : undefined,
+    side: typeof s.side === "string" ? s.side : undefined,
+  };
+}
+
+function buildOfficeInput(
+  control: { mode: string; emergencyStop?: boolean },
+  trades: OpsInput["trades"],
+  portfolioSnap: { exists: boolean; data: () => unknown } | null,
+  posSnap: { docs: { data: () => unknown }[] } | null
+): NonNullable<OpsInput["office"]> {
+  const pf = portfolioSnap && portfolioSnap.exists ? (portfolioSnap.data() as Record<string, unknown>) : null;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const st = pf && pf.stats && typeof pf.stats === "object" ? (pf.stats as Record<string, unknown>) : null;
+  const envMax = Number(process.env.BOT_MAX_OPEN_POSITION);
+  const maxAmt = Number(process.env.BOT_MAX_TRADE_AMOUNT);
+  return {
+    botMode: String(control.mode),
+    emergencyStop: !!control.emergencyStop,
+    envMaxOpen: Number.isFinite(envMax) && process.env.BOT_MAX_OPEN_POSITION ? envMax : null,
+    maxTradeAmountIdr: Number.isFinite(maxAmt) && process.env.BOT_MAX_TRADE_AMOUNT ? maxAmt : null,
+    paper: pf
+      ? {
+          stats: st
+            ? {
+                since: num(st.since),
+                sells: num(st.sells),
+                wins: num(st.wins),
+                sumNetPercent: num(st.sumNetPercent),
+                sumNetIdr: num(st.sumNetIdr),
+              }
+            : null,
+          availableBalance: num(pf.availableBalance),
+          equityIdr: num(pf.equityIdr),
+          openPositions: (posSnap?.docs ?? []).map((d) => {
+            const p = d.data() as Record<string, unknown>;
+            return { pair: String(p.pair ?? ""), entryTime: num(p.entryTime), entryValue: num(p.entryValue) };
+          }),
+        }
+      : null,
+    spreads: trades
+      .filter((t) => t.spread)
+      .map((t) => ({
+        pair: t.pair,
+        spreadPercent: t.spread!.spreadPercent,
+        fillVsMidPercent: t.spread!.fillVsMidPercent,
+        side: t.spread!.side,
+      })),
+  };
+}
+
 export async function collectOpsInput(nowMs = Date.now()): Promise<OpsInput> {
-  const [logSnap, tradeSnap, settings, control, openPairs, shadow, scannerSnap, canary, hbSnap] = await Promise.all([
+  const [logSnap, tradeSnap, settings, control, openPairs, shadow, scannerSnap, canary, hbSnap, paperPortfolioSnap, paperPosSnap] = await Promise.all([
     adminDb.collection("activity_logs").orderBy("timestamp", "desc").limit(500).get(),
     adminDb.collection("trades").orderBy("timestamp", "desc").limit(400).get(),
     getBotSettings(),
@@ -67,6 +124,9 @@ export async function collectOpsInput(nowMs = Date.now()): Promise<OpsInput> {
     adminDb.collection("scannerResults").doc("latest").get(),
     getCanarySnapshot().catch(() => null),
     adminDb.collection("system_status").doc("cronHeartbeat").get().catch(() => null),
+    // Kantor AI: 2 pembacaan tambahan per hari (portfolio + posisi Paper terbuka).
+    adminDb.doc("paper_portfolio/default").get().catch(() => null),
+    adminDb.collection("paper_positions").where("inPosition", "==", true).get().catch(() => null),
   ]);
   const hb = hbSnap && hbSnap.exists ? (hbSnap.data() as Record<string, unknown>) : null;
   const hbReads = hb && hb.lastReadCounts && typeof hb.lastReadCounts === "object"
@@ -101,24 +161,28 @@ export async function collectOpsInput(nowMs = Date.now()): Promise<OpsInput> {
   const aiScores = { ...shadow.bySource };
   if (shadow.ml && !aiScores.ml) aiScores.ml = shadow.ml;
 
+  const trades: OpsInput["trades"] = tradeSnap.docs.map((d) => {
+    const x = d.data();
+    return {
+      pair: String(x.pair ?? ""),
+      type: String(x.type ?? ""),
+      mode: String(x.mode ?? ""),
+      price: Number(x.price) || 0,
+      totalIdr: Number(x.totalIdr) || 0,
+      ts: toMs(x.timestamp),
+      ctx: summarizeCtx(x.ctx),
+      spread: summarizeSpread(x.spread),
+    };
+  });
+
   return {
     nowMs,
     logs: logSnap.docs.map((d) => {
       const x = d.data();
       return { type: String(x.type ?? ""), message: String(x.message ?? ""), ts: toMs(x.timestamp) };
     }),
-    trades: tradeSnap.docs.map((d) => {
-      const x = d.data();
-      return {
-        pair: String(x.pair ?? ""),
-        type: String(x.type ?? ""),
-        mode: String(x.mode ?? ""),
-        price: Number(x.price) || 0,
-        totalIdr: Number(x.totalIdr) || 0,
-        ts: toMs(x.timestamp),
-        ctx: summarizeCtx(x.ctx),
-      };
-    }),
+    trades,
+    office: buildOfficeInput(control, trades, paperPortfolioSnap, paperPosSnap),
     positions,
     settings: {
       maxOpenPositions: settings.maxOpenPositions,
