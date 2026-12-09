@@ -52,6 +52,7 @@ interface PaperTradingStatus {
     status: "BELUM_CUKUP" | "LOLOS" | "BELUM_LOLOS";
   };
   statsSince?: number | null;
+  eta?: { sellsPerDay: number; remaining: number; etaMs: number | null } | null;
   feeModel?: { buyFeePercent: number; sellFeePercent: number; slippagePercent: number; minSells: number };
 }
 
@@ -140,7 +141,11 @@ export default function PaperTradingPage() {
   const verdict = status?.verdict;
   const verdictText =
     !verdict || verdict.status === "BELUM_CUKUP"
-      ? `Belum cukup data (${verdict?.sells ?? 0}/${status?.feeModel?.minSells ?? 20} SELL)`
+      ? `Belum cukup data (${verdict?.sells ?? 0}/${status?.feeModel?.minSells ?? 20} SELL)${
+          status?.eta?.etaMs
+            ? `. Laju ${status.eta.sellsPerDay.toFixed(1)} SELL/hari, perkiraan 20 SELL sekitar ${new Date(status.eta.etaMs).toLocaleDateString("id-ID", { day: "numeric", month: "short" })} (kasar)`
+            : ""
+        }`
       : verdict.status === "LOLOS"
         ? "Lolos syarat: rata-rata net > 0 setelah fee"
         : "Belum lolos: rata-rata net <= 0 setelah fee";

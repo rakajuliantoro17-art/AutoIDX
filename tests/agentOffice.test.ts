@@ -113,3 +113,21 @@ test("semua usulan Kantor AI bertipe note tanpa patch dan maksimal 1 per peran",
   for (const x of r.recommendations) count.set(x.role, (count.get(x.role) ?? 0) + 1);
   for (const n of count.values()) assert.equal(n, 1);
 });
+
+import { liveReturnChecklist } from "../src/services/agents/office";
+test("daftar periksa live: TETAP_TAHAN bila ada syarat gagal; LAYAK hanya bila semua terpenuhi", () => {
+  const withPaper = (sells: number, sumNetPercent: number, canaryStatus = "OK", maxOpen = 1) =>
+    base({
+      settings: { maxOpenPositions: maxOpen, stopLossPercent: 2, targetProfitPercent: 4 },
+      finance: { totalPnlIdr: 0, maxLossIdr: 1500, canaryStatus, totalOrders: 1, failedOrders: 0, avgLatencyMs: 1, maxLatencyMs: 1 },
+      office: {
+        ...base().office!,
+        paper: { stats: { since: 1, sells, wins: 0, sumNetPercent, sumNetIdr: 0 }, availableBalance: 1, equityIdr: 1, openPositions: [] },
+      },
+    } as Partial<OpsInput>);
+  assert.equal(liveReturnChecklist(withPaper(20, 10)).decision, "LAYAK_DIPERTIMBANGKAN");
+  assert.equal(liveReturnChecklist(withPaper(20, -10)).decision, "TETAP_TAHAN");
+  assert.equal(liveReturnChecklist(withPaper(12, 10)).decision, "TETAP_TAHAN");
+  assert.equal(liveReturnChecklist(withPaper(20, 10, "CRITICAL")).decision, "TETAP_TAHAN");
+  assert.equal(liveReturnChecklist(withPaper(20, 10, "OK", 3)).decision, "TETAP_TAHAN");
+});

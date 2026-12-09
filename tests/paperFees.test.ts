@@ -58,3 +58,17 @@ test("stats dan verdict: < 20 SELL = belum cukup; >= 20 dengan rata-rata > 0 lol
   assert.equal(paperVerdict(neg).status, "BELUM_LOLOS");
   assert.equal(paperVerdict(neg).winRate, 50);
 });
+
+import { paperEta } from "../src/services/trading/paperFees";
+test("paperEta: null bila data terlalu sedikit, perkiraan bila cukup", () => {
+  const D = 86_400_000;
+  const now = 100 * D;
+  const st = (sells: number, daysAgo: number) => ({ since: now - daysAgo * D, sells, wins: 0, sumNetPercent: 0, sumNetIdr: 0 });
+  assert.equal(paperEta(st(2, 5), now), null);
+  assert.equal(paperEta(st(5, 0.5), now), null);
+  const e = paperEta(st(5, 5), now)!; // 1 SELL/hari, sisa 15 hari
+  assert.equal(Math.round(e.sellsPerDay * 10), 10);
+  assert.equal(e.remaining, 15);
+  assert.equal(Math.round((e.etaMs! - now) / D), 15);
+  assert.equal(paperEta(st(20, 10), now)!.etaMs, null);
+});

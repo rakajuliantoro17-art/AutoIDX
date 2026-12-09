@@ -113,3 +113,25 @@ export function paperVerdict(stats: PaperStats | undefined | null): PaperVerdict
     stats.sells < PAPER_MIN_SELLS_FOR_VERDICT ? "BELUM_CUKUP" : avgNetPercent > 0 ? "LOLOS" : "BELUM_LOLOS";
   return { sells: stats.sells, winRate, avgNetPercent, status };
 }
+
+export interface PaperEta {
+  /** SELL per hari sejak periode uji dimulai. */
+  sellsPerDay: number;
+  remaining: number;
+  /** Perkiraan epoch ms tercapainya PAPER_MIN_SELLS_FOR_VERDICT; null bila sudah tercapai. */
+  etaMs: number | null;
+}
+
+/**
+ * Perkiraan kasar kapan 20 SELL tercapai dari laju sejauh ini. Null bila data terlalu
+ * sedikit (periode < 24 jam atau < 3 SELL): laju dari sampel sekecil itu menyesatkan.
+ */
+export function paperEta(stats: PaperStats | undefined | null, nowMs: number): PaperEta | null {
+  if (!stats || !stats.since || stats.sells < 3) return null;
+  const days = (nowMs - stats.since) / 86_400_000;
+  if (days < 1) return null;
+  const sellsPerDay = stats.sells / days;
+  const remaining = Math.max(0, PAPER_MIN_SELLS_FOR_VERDICT - stats.sells);
+  if (remaining === 0) return { sellsPerDay, remaining, etaMs: null };
+  return { sellsPerDay, remaining, etaMs: nowMs + (remaining / sellsPerDay) * 86_400_000 };
+}

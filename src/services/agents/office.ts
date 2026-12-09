@@ -204,6 +204,33 @@ function costSection(input: OpsInput): { lines: string[]; recs: RecommendationDr
   return { lines, recs };
 }
 
+export interface ReviewItem {
+  label: string;
+  ok: boolean;
+  note: string;
+}
+
+/** Daftar periksa kembali-live untuk review akhir tahun. Murni; keputusan tetap di pemilik. */
+export function liveReturnChecklist(input: OpsInput): { items: ReviewItem[]; decision: "TETAP_TAHAN" | "LAYAK_DIPERTIMBANGKAN" } {
+  const v = paperVerdict(input.office?.paper?.stats);
+  const canary = input.finance?.canaryStatus ?? "tidak diketahui";
+  const items: ReviewItem[] = [
+    { label: `>= ${PAPER_MIN_SELLS_FOR_VERDICT} SELL Paper sejak reset`, ok: v.sells >= PAPER_MIN_SELLS_FOR_VERDICT, note: `${v.sells} SELL` },
+    {
+      label: "Rata-rata net Paper > 0 setelah fee dan slippage",
+      ok: v.avgNetPercent !== null && v.avgNetPercent > 0 && v.sells >= PAPER_MIN_SELLS_FOR_VERDICT,
+      note: v.avgNetPercent === null ? "belum ada data" : `${f2(v.avgNetPercent)}%`,
+    },
+    {
+      label: "Max Open Position = 1",
+      ok: input.settings.maxOpenPositions === POLICY_MAX_OPEN_POSITIONS,
+      note: `setting ${input.settings.maxOpenPositions}`,
+    },
+    { label: "Canary tidak CRITICAL (atau pemilik memutuskan reset)", ok: canary !== "CRITICAL", note: String(canary) },
+  ];
+  return { items, decision: items.every((i) => i.ok) ? "LAYAK_DIPERTIMBANGKAN" : "TETAP_TAHAN" };
+}
+
 function researchSection(input: OpsInput): { lines: string[]; recs: RecommendationDraft[] } {
   const o = input.office;
   const lines: string[] = [];
@@ -232,13 +259,19 @@ function researchSection(input: OpsInput): { lines: string[]; recs: Recommendati
     lines.push(`Review akhir tahun: ${Math.ceil((YEAR_END_REVIEW_MS - input.nowMs) / DAY_MS)} hari lagi (paling awal, bukan pemicu otomatis).`);
   }
 
+  const preview = input.nowMs >= YEAR_END_REVIEW_MS - REVIEW_WINDOW_MS && input.nowMs < YEAR_END_REVIEW_MS + REVIEW_WINDOW_MS;
+  const check = liveReturnChecklist(input);
+  if (preview) {
+    for (const i of check.items) lines.push(`Daftar periksa live: [${i.ok ? "x" : " "}] ${i.label} (${i.note}).`);
+    lines.push(`Keputusan sementara: ${check.decision === "TETAP_TAHAN" ? "TETAP TAHAN live" : "layak dipertimbangkan (tetap perlu persetujuan Anda)"}.`);
+  }
   if (inReview) {
     recs.push({
       role: "PENELITI",
       key: "year_end_review",
       kind: "note",
       title: "Waktunya review akhir tahun",
-      detail: `Status Paper: ${v.sells} SELL, ${v.status}${v.avgNetPercent === null ? "" : `, rata-rata net ${f2(v.avgNetPercent)}%`}. Tanggal ini adalah titik tinjau, bukan pemicu otomatis kembali live. Kembali live hanya bila status LOLOS, Max Open = 1, dan Anda menyetujui.`,
+      detail: `Status Paper: ${v.sells} SELL, ${v.status}${v.avgNetPercent === null ? "" : `, rata-rata net ${f2(v.avgNetPercent)}%`}. ${check.items.map((i) => `[${i.ok ? "x" : " "}] ${i.label} (${i.note})`).join("; ")}. Keputusan sementara: ${check.decision === "TETAP_TAHAN" ? "TETAP TAHAN live" : "layak dipertimbangkan"}. Tanggal ini adalah titik tinjau, bukan pemicu otomatis; kembali live butuh persetujuan Anda.`,
     });
   } else if (v.status === "LOLOS") {
     recs.push({
