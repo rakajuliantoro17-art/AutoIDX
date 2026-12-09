@@ -89,3 +89,24 @@ export function meetingScript(sections: SceneSection[], recs: SceneRec[], dateKe
   });
   return turns;
 }
+
+/** Aktivitas yang tampil di kantor, diturunkan dari peran dan status (bukan karangan). */
+export type Activity = "reading" | "typing" | "charting" | "analyzing" | "terminal" | "coffee";
+
+export function roleActivity(role: string, mood: RoleMood): Activity {
+  if (mood === "alert") return "reading";
+  if (mood === "idle") return "coffee";
+  if (role === "TRADER" || role === "PAIR") return "charting";
+  if (role === "CFO" || role === "BIAYA") return "analyzing";
+  if (role === "CTO" || role === "AUDITOR") return "terminal";
+  return "typing";
+}
+
+export const ACTIVITY_LABEL: Record<Activity, string> = {
+  reading: "meninjau usulan",
+  typing: "menulis laporan",
+  charting: "memantau chart",
+  analyzing: "menghitung angka",
+  terminal: "cek log sistem",
+  coffee: "istirahat kopi",
+};

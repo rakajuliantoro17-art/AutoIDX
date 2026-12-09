@@ -35,3 +35,13 @@ test("skrip rapat: dibuka dan ditutup Manajer, 10 laporan, teks hanya dari data"
   assert.ok(t[0].text.includes("1 usulan"));
   assert.ok(t[t.length - 1].text.includes("1 peran punya usulan"));
 });
+
+import { roleActivity } from "../src/services/agents/officeScene";
+test("aktivitas mengikuti status dan peran", () => {
+  assert.equal(roleActivity("TRADER", "alert"), "reading");
+  assert.equal(roleActivity("TRADER", "ok"), "charting");
+  assert.equal(roleActivity("CFO", "ok"), "analyzing");
+  assert.equal(roleActivity("CTO", "ok"), "terminal");
+  assert.equal(roleActivity("HRD", "ok"), "typing");
+  assert.equal(roleActivity("HRD", "idle"), "coffee");
+});
