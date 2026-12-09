@@ -104,6 +104,12 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: IconStrategy,
       },
       {
+        name: "Kantor AI",
+        shortName: "Kantor",
+        path: "/dashboard/office",
+        icon: IconStrategy,
+      },
+      {
         name: "ML Lab (Eksperimental)",
         shortName: "ML Lab",
         path: "/dashboard/ml-lab",
