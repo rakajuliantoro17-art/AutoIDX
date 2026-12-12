@@ -25,6 +25,7 @@ import { TRADING_CONFIG } from "@/config/trading";
 import { getCanarySnapshot } from "@/services/liveTrading/monitoring/canaryStore";
 import { resolveMaxLossIdr } from "@/services/liveTrading/monitoring/canaryMetrics";
 import { analyzeOps } from "./analysis";
+import { buildBriefing } from "./briefing";
 import { applyDecisionMemory, memorySummaryLine, type RecHistory } from "./memory";
 import type { OpsAnalysis, OpsInput, Recommendation } from "./types";
 
@@ -278,13 +279,14 @@ export async function runOpsAgent(nowMs = Date.now()): Promise<OpsRunResult> {
   } catch (error) {
     console.error("[OPS AGENT memory]", error);
   }
-  const memory = applyDecisionMemory(analysis.recommendations, history, nowMs);
+  const detected = analysis.recommendations;
+  const memory = applyDecisionMemory(detected, history, nowMs);
   analysis.recommendations = memory.keep;
   const memLine = memorySummaryLine(memory.suppressed);
-  if (memLine) {
-    const mgr = analysis.sections.find((sec) => sec.role === "MANAJER");
-    if (mgr) mgr.lines.push(memLine);
-  }
+  // Rantai kerja: Manajer meringkas lintas peran (ditaruh di baris paling atas laporan Manajer).
+  const brief = buildBriefing(detected, memory.keep, input.finance?.canaryStatus);
+  const mgr = analysis.sections.find((sec) => sec.role === "MANAJER");
+  if (mgr) mgr.lines = [...brief.lines, ...mgr.lines, ...(memLine ? [memLine] : [])];
 
   const narrative = await narrate(analysis);
   const key = dateKey(nowMs);
