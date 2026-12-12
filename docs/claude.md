@@ -1473,3 +1473,8 @@ Mencakup Phase 44, 45, 47, 49 (Phase 50 menunggu hasil soak/canary).
 ### Session Log 83 -- Perkiraan 20 SELL Paper + daftar periksa kembali-live (9 Des 2026)
 - `paperEta` (paperFees.ts): laju SELL/hari sejak periode uji dan perkiraan tanggal 20 SELL; null bila periode < 24 jam atau < 3 SELL (laju dari sampel kecil menyesatkan). `/api/paper-trading/status` mengembalikan `eta`; kartu "Jumlah SELL" menampilkannya sebagai perkiraan kasar.
 - `liveReturnChecklist` (office.ts): >= 20 SELL, rata-rata net > 0, Max Open = 1, canary tidak CRITICAL. Keputusan TETAP_TAHAN kecuali semuanya terpenuhi; LAYAK_DIPERTIMBANGKAN tetap butuh persetujuan pemilik. Tampil di laporan Peneliti Strategi mulai 7 hari sebelum 31 Des dan di usulan review akhir tahun. 267 tes lulus.
+
+### Session Log 84 -- Memori keputusan agen (12 Des 2026)
+- Peningkatan #1 "Kantor AI": agen kini punya memori dari usulan yang tersimpan (`services/agents/memory.ts`, murni): usulan yang masih menunggu tidak dibuat ulang; ditolak ditahan 14 hari; ditandai dibaca/disetujui 7 hari; aturan keselamatan (`canary_critical_live`, `max_open_policy`) hanya 3 hari. Saat muncul lagi setelah cooldown, detail diberi awalan "Muncul lagi: ... sebelumnya ditolak pada <tanggal>".
+- Memori hanya menahan atau menandai usulan; tidak menambah usulan, mengubah patch, atau menyetujui apa pun. Berlaku untuk semua 10 peran. Baris ringkasan "Memori keputusan: N usulan tidak dibuat ulang" ditambahkan ke laporan Manajer.
+- Biaya: +80 baca Firestore/hari (query 80 usulan terbaru); gagal baca -> berjalan tanpa memori. Tes `tests/agentMemory.test.ts`; 274 tes lulus, `tsc` bersih. Berikutnya (belum dikerjakan): #2 rantai kerja Manajer lintas peran.

@@ -25,6 +25,7 @@ import { TRADING_CONFIG } from "@/config/trading";
 import { getCanarySnapshot } from "@/services/liveTrading/monitoring/canaryStore";
 import { resolveMaxLossIdr } from "@/services/liveTrading/monitoring/canaryMetrics";
 import { analyzeOps } from "./analysis";
+import { applyDecisionMemory, memorySummaryLine, type RecHistory } from "./memory";
 import type { OpsAnalysis, OpsInput, Recommendation } from "./types";
 
 export const REPORTS = "agent_reports";
@@ -259,6 +260,32 @@ export interface OpsRunResult {
 export async function runOpsAgent(nowMs = Date.now()): Promise<OpsRunResult> {
   const input = await collectOpsInput(nowMs);
   const analysis = analyzeOps(input);
+
+  // Memori keputusan: 80 dokumen usulan terbaru (80 baca/hari). Gagal baca -> tanpa memori.
+  let history: RecHistory[] = [];
+  try {
+    const snap = await adminDb.collection(RECOMMENDATIONS).orderBy("createdAtMs", "desc").limit(80).get();
+    history = snap.docs.map((d) => {
+      const x = d.data();
+      return {
+        role: String(x.role ?? ""),
+        key: String(x.key ?? ""),
+        status: x.status === "approved" || x.status === "rejected" ? x.status : "pending",
+        createdAtMs: Number(x.createdAtMs) || 0,
+        decidedAtMs: typeof x.decidedAtMs === "number" ? x.decidedAtMs : undefined,
+      } as RecHistory;
+    });
+  } catch (error) {
+    console.error("[OPS AGENT memory]", error);
+  }
+  const memory = applyDecisionMemory(analysis.recommendations, history, nowMs);
+  analysis.recommendations = memory.keep;
+  const memLine = memorySummaryLine(memory.suppressed);
+  if (memLine) {
+    const mgr = analysis.sections.find((sec) => sec.role === "MANAJER");
+    if (mgr) mgr.lines.push(memLine);
+  }
+
   const narrative = await narrate(analysis);
   const key = dateKey(nowMs);
 
