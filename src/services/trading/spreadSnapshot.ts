@@ -64,10 +64,16 @@ export function buildSpreadSnapshot(
   };
 }
 
+/**
+ * Depth publik Indodax mengembalikan seluruh buku order (bisa besar). 1,5 dtk terbukti terlalu
+ * pendek: 0 dari 200 order punya data spread (13 Des 2026). Halaman depth memakai 8 dtk.
+ */
+export const DEPTH_TIMEOUT_MS = 6000;
+
 /** Ambil best bid/ask publik. TIDAK pernah melempar error; null bila gagal/timeout. */
 export async function fetchBestBidAsk(
   pair: string,
-  timeoutMs = 1500,
+  timeoutMs = DEPTH_TIMEOUT_MS,
   fetchImpl: typeof fetch = fetch
 ): Promise<BestQuote | null> {
   try {
@@ -76,9 +82,15 @@ export async function fetchBestBidAsk(
     const res = await fetchImpl(`https://indodax.com/api/${p}/depth`, {
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return null;
-    return parseDepthQuote(await res.json());
-  } catch {
+    if (!res.ok) {
+      console.warn("[SPREAD] depth HTTP", res.status, p);
+      return null;
+    }
+    const quote = parseDepthQuote(await res.json());
+    if (!quote) console.warn("[SPREAD] depth tidak terbaca", p);
+    return quote;
+  } catch (error) {
+    console.warn("[SPREAD] depth gagal", pair, error instanceof Error ? error.message : error);
     return null;
   }
 }
